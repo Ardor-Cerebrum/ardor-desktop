@@ -1,3 +1,10 @@
+## [0.9.8](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.7...v0.9.8) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** patch glob and cross-spawn audit advisories ([be40585](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/be405859d8c744c6c09cd37c41c5ef8651ce3a14))
+
 ## [0.9.7](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.6...v0.9.7) (2026-11-30)
 
 
