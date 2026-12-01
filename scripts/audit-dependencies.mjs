@@ -6,9 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { validateInstalledPicomatch } from "./picomatch-security.mjs";
 
-// Reviewed 2026-11-18: npm 12.2.3 still bundles vulnerable glob/minimatch.
-// Recheck upstream within two weeks; neither package reaches the runtime graph.
-export const AUDIT_REVIEW_DATE = "2026-12-02";
+// NOTE: Reviewed 2026-12-01: npm 11.21.3 and 12.2.3 still bundle glob 13.0.6 and
+// minimatch 10.2.5. Recheck upstream within two weeks; neither package reaches the
+// runtime graph.
+export const AUDIT_REVIEW_DATE = "2026-12-15";
 
 // SECURITY(ARD-3833): GitHub withdrew GHSA-fc5q-39xc-vjpf on 2026-11-18, so the
 // resolved graph must be advisory-free again. The picomatch patches stay verified
@@ -23,7 +24,10 @@ const APPROVED_ADVISORIES = new Map();
 // Remove these exceptions when official npm includes the fixes; otherwise review
 // before AUDIT_REVIEW_DATE or whenever the release invocation/bundle changes.
 const NPM_BUNDLE_ADVISORIES = new Map([
-  ["glob", new Set(["https://github.com/advisories/GHSA-3g3m-2fjr-6pw4"])],
+  ["glob", new Set([
+    "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
+    "https://github.com/advisories/GHSA-qxr8-q827-836c",
+  ])],
   ["minimatch", new Set(["https://github.com/advisories/GHSA-g3hv-75wg-m249"])],
 ]);
 
@@ -48,9 +52,9 @@ const REVIEWED_TOOLING = new Map([
   }],
   ["glob", {
     entries: [
-      ["glob", "glob@14.0.2"],
+      ["glob", "glob@14.0.7"],
       ["commitizen/glob", "glob@7.2.3"],
-      ["npm/glob", "glob@14.0.2"],
+      ["npm/glob", "glob@14.0.7"],
       ["rimraf/glob", "glob@7.2.3"],
       ["electron-winstaller/@electron/asar/glob", "glob@7.2.3"],
     ],
@@ -67,22 +71,22 @@ const REVIEWED_TOOLING = new Map([
   }],
   ["minimatch", {
     entries: [
-      ["minimatch", "minimatch@11.0.3"],
-      ["npm/minimatch", "minimatch@11.0.3"],
+      ["minimatch", "minimatch@11.0.10"],
+      ["npm/minimatch", "minimatch@11.0.10"],
       ["commitizen/glob/minimatch", "minimatch@3.1.5"],
       ["electron-winstaller/@electron/asar/minimatch", "minimatch@3.1.5"],
       ["rimraf/glob/minimatch", "minimatch@3.1.5"],
     ],
     consumers: [
       ["@electron/asar", "@electron/asar@4.3.1", "^10.0.1"],
-      ["glob", "glob@14.0.2", "^11.0.0"],
+      ["glob", "glob@14.0.7", "^11.0.5"],
       ["npm", "npm@11.21.2", "^10.2.5"],
       ["commitizen/glob", "glob@7.2.3", "^3.1.1"],
       ["electron-winstaller/@electron/asar", "@electron/asar@3.4.1", "^3.0.4"],
       ["npm/@npmcli/arborist", "@npmcli/arborist@9.9.3", "^10.0.3"],
       ["npm/@npmcli/map-workspaces", "@npmcli/map-workspaces@5.0.3", "^10.0.3"],
       ["npm/@tufjs/models", "@tufjs/models@4.1.0", "^10.1.1"],
-      ["npm/glob", "glob@14.0.2", "^11.0.0"],
+      ["npm/glob", "glob@14.0.7", "^11.0.5"],
       ["npm/ignore-walk", "ignore-walk@8.0.0", "^10.0.3"],
       ["npm/libnpmdiff", "libnpmdiff@8.1.14", "^10.0.3"],
       ["rimraf/glob", "glob@7.2.3", "^3.1.1"],
@@ -188,28 +192,49 @@ export function validateGlobAbortHandling(GlobWalker) {
   }
 }
 
+export function validateGlobIgnoreBraceLimit(Ignore) {
+  // SECURITY: GHSA-qxr8-q827-836c. Ignore patterns must inherit braceExpandMax
+  // like ordinary patterns, or one `{1..N}` ignore entry expands without bound.
+  const ignore = new Ignore(["{1..5}"], { braceExpandMax: 2 });
+  invariant(ignore.relative.length > 0, "Installed glob no longer compiles ordinary ignore patterns");
+  invariant(
+    ignore.relative.length <= 2,
+    "Installed glob expands ignore braces without braceExpandMax; upgrade the official dependency",
+  );
+}
+
 export function validateMinimatchPatternLimit(Minimatch) {
   const matcher = new Minimatch("x", { optimizationLevel: 0, braceExpandMax: 2 });
   const pattern = () => ["**", "..", "a", "b"];
   const expanded = matcher.firstPhasePreProcess([pattern()]);
   invariant(expanded.length === 2, "Installed minimatch no longer preserves ordinary pattern expansion");
-  const capped = matcher.firstPhasePreProcess([pattern(), ["x"]]);
-  invariant(capped.length === 2, "Installed minimatch has unbounded pattern expansion; upgrade the official dependency");
-  const oversized = matcher.firstPhasePreProcess([pattern(), ["x"], ["y"]]);
-  invariant(oversized.length === 3, "Installed minimatch expands an already over-budget pattern set");
+  // NOTE: minimatch 11.0.5+ rejects an over-budget `**/..` split instead of
+  // returning a partial set that would match some paths and not others.
+  for (const parts of [[pattern(), ["x"]], [pattern(), ["x"], ["y"]]]) {
+    let rejected = false;
+    try {
+      matcher.firstPhasePreProcess(parts);
+    } catch (error) {
+      rejected = error instanceof RangeError;
+    }
+    invariant(rejected, "Installed minimatch has unbounded pattern expansion; upgrade the official dependency");
+  }
 
-  let comparisons = 0;
-  matcher.partsMatch = () => {
-    comparisons++;
-    return false;
-  };
-  matcher.secondPhasePreProcess(Array.from({ length: 1000 }, () => ["x"]));
-  invariant(comparisons > 0, "Installed minimatch disabled ordinary preprocessing");
-  const largeSet = Array.from({ length: 1001 }, () => ["x"]);
-  matcher.partsMatch = () => {
-    throw new Error("Installed minimatch performs quadratic comparisons; upgrade the official dependency");
-  };
-  invariant(matcher.secondPhasePreProcess(largeSet) === largeSet, "Installed minimatch changed the bounded preprocessing contract");
+  const covered = matcher.secondPhasePreProcess([["a", "*"], ["a", "b"], ["a", "*"]]);
+  invariant(
+    covered.length === 1 && covered[0].join("/") === "a/*",
+    "Installed minimatch disabled ordinary preprocessing",
+  );
+  // NOTE: 400 distinct `*` positions x 401 rows exceeds minimatch's 100,000
+  // comparison budget, so the covered all-`a` row must be kept, not compared.
+  const width = 401;
+  const starRows = Array.from({ length: 400 }, (_, index) =>
+    Array.from({ length: width }, (_, column) => (column === index ? "*" : "a")));
+  const largeSet = [...starRows, Array(width).fill("a")];
+  invariant(
+    matcher.secondPhasePreProcess(largeSet).length === largeSet.length,
+    "Installed minimatch performs unbounded pattern comparisons; upgrade the official dependency",
+  );
 }
 
 async function validateInstalledTooling(root) {
@@ -217,6 +242,8 @@ async function validateInstalledTooling(root) {
   for (const format of ["commonjs", "esm"]) {
     const { GlobWalker } = await import(pathToFileURL(resolve(root, `node_modules/glob/dist/${format}/walker.js`)));
     validateGlobAbortHandling(GlobWalker);
+    const { Ignore } = await import(pathToFileURL(resolve(root, `node_modules/glob/dist/${format}/ignore.js`)));
+    validateGlobIgnoreBraceLimit(Ignore);
     const { Minimatch } = await import(pathToFileURL(resolve(root, `node_modules/minimatch/dist/${format}/index.js`)));
     validateMinimatchPatternLimit(Minimatch);
   }
