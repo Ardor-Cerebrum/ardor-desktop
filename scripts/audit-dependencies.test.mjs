@@ -13,13 +13,17 @@ import {
   validateNpmReleaseBoundary,
   validateDependencyBoundary,
   validateGlobAbortHandling,
+  validateGlobIgnoreBraceLimit,
   validateMinimatchPatternLimit,
 } from "./audit-dependencies.mjs";
 
 const approvedReport = {};
 const approvedBundleReport = {
   ...approvedReport,
-  glob: [{ url: "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4" }],
+  glob: [
+    { url: "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4" },
+    { url: "https://github.com/advisories/GHSA-qxr8-q827-836c" },
+  ],
   minimatch: [{ url: "https://github.com/advisories/GHSA-g3hv-75wg-m249" }],
 };
 const packageJson = {
@@ -31,7 +35,7 @@ const packageJson = {
 const lockfile = readFileSync(new URL("../bun.lock", import.meta.url), "utf8");
 
 test("accepts an advisory-free resolved graph and the reviewed dependency boundary", () => {
-  assert.doesNotThrow(() => validateAuditReport(approvedReport, new Date("2026-12-01T23:59:59Z")));
+  assert.doesNotThrow(() => validateAuditReport(approvedReport, new Date("2026-12-14T23:59:59Z")));
   assert.doesNotThrow(() => validateDependencyBoundary(packageJson, lockfile));
 });
 
@@ -53,7 +57,7 @@ test("rejects the obsolete minimatch exception, new findings, and an expired rev
     assert.throws(() => validateAuditReport(report, now), /Audit output must be an object/);
   }
   assert.throws(
-    () => validateAuditReport(approvedReport, new Date("2026-12-02T00:00:00Z")),
+    () => validateAuditReport(approvedReport, new Date("2026-12-15T00:00:00Z")),
     /exception expired/,
   );
 });
@@ -74,7 +78,7 @@ test("checks the actual npm bundle and rejects changed inventories before regist
 });
 
 test("npm-only advisories cannot become regular dependency exceptions", () => {
-  const now = new Date("2026-12-01T23:59:59Z");
+  const now = new Date("2026-12-14T23:59:59Z");
   assert.doesNotThrow(() => validateNpmBundleAuditReport(approvedBundleReport, now));
   assert.throws(() => validateAuditReport(approvedBundleReport, now), /finding set changed/);
   assert.throws(() => validateNpmBundleAuditReport(approvedReport, now), /finding set changed/);
@@ -82,7 +86,7 @@ test("npm-only advisories cannot become regular dependency exceptions", () => {
     [{ url: "https://github.com/advisories/GHSA-new" }]]) {
     assert.throws(() => validateNpmBundleAuditReport({ ...approvedBundleReport, glob: advisories }, now), /Unexpected|Unapproved/);
   }
-  assert.throws(() => validateNpmBundleAuditReport(approvedBundleReport, new Date("2026-12-02T00:00:00Z")), /expired/);
+  assert.throws(() => validateNpmBundleAuditReport(approvedBundleReport, new Date("2026-12-15T00:00:00Z")), /expired/);
 });
 
 test("rejects release changes that invalidate the npm exception", () => {
@@ -121,8 +125,8 @@ test("rejects changes to reviewed tooling versions, copies, and incoming edges",
     lockfile.replace('"picomatch": ["picomatch@2.3.2"', '"picomatch": ["picomatch@2.3.3"'),
     lockfile.replace('"picomatch": "^3 || ^4"', '"picomatch": "*"'),
     lockfile.replace("braces@3.0.3", "braces@3.0.4"),
-    lockfile.replace("glob@14.0.2", "glob@14.0.3"),
-    lockfile.replace('"minimatch": ["minimatch@11.0.3"', '"minimatch": ["minimatch@11.0.4"'),
+    lockfile.replace("glob@14.0.7", "glob@14.0.8"),
+    lockfile.replace('"minimatch": ["minimatch@11.0.10"', '"minimatch": ["minimatch@11.0.11"'),
     lockfile.replace('"glob": "^13.0.0"', '"glob": "*"'),
     lockfile.replace("http-cache-semantics@4.3.0", "http-cache-semantics@4.3.1"),
     lockfile.replace("micromatch@4.0.8", "micromatch@4.0.9"),
@@ -189,7 +193,40 @@ test("installed official CJS/ESM tooling enforces resource budgets", async () =>
   for (const format of ["commonjs", "esm"]) {
     const { GlobWalker } = await import(`../node_modules/glob/dist/${format}/walker.js`);
     assert.doesNotThrow(() => validateGlobAbortHandling(GlobWalker));
+    const { Ignore } = await import(`../node_modules/glob/dist/${format}/ignore.js`);
+    assert.doesNotThrow(() => validateGlobIgnoreBraceLimit(Ignore));
     const { Minimatch } = await import(`../node_modules/minimatch/dist/${format}/index.js`);
     assert.doesNotThrow(() => validateMinimatchPatternLimit(Minimatch));
   }
+});
+
+test("rejects glob ignore patterns that bypass braceExpandMax", () => {
+  class UnboundedIgnore {
+    constructor(patterns) {
+      this.relative = patterns.flatMap(() => ["1", "2", "3", "4", "5"]);
+    }
+  }
+  class BrokenIgnore {
+    constructor() {
+      this.relative = [];
+    }
+  }
+  assert.throws(() => validateGlobIgnoreBraceLimit(UnboundedIgnore), /braceExpandMax/);
+  assert.throws(() => validateGlobIgnoreBraceLimit(BrokenIgnore), /ordinary ignore/);
+});
+
+test("rejects minimatch that truncates or compares over-budget pattern sets", async () => {
+  const { Minimatch } = await import("../node_modules/minimatch/dist/esm/index.js");
+  class TruncatingMinimatch extends Minimatch {
+    firstPhasePreProcess(globParts) {
+      return globParts.length > 1 ? globParts.slice(0, 2) : super.firstPhasePreProcess(globParts);
+    }
+  }
+  class QuadraticMinimatch extends Minimatch {
+    secondPhasePreProcess(globParts) {
+      return globParts.length > 3 ? globParts.slice(0, -1) : super.secondPhasePreProcess(globParts);
+    }
+  }
+  assert.throws(() => validateMinimatchPatternLimit(TruncatingMinimatch), /unbounded pattern expansion/);
+  assert.throws(() => validateMinimatchPatternLimit(QuadraticMinimatch), /unbounded pattern comparisons/);
 });
