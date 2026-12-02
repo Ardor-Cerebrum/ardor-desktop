@@ -82,12 +82,20 @@ jobs:
           Push-Location ardor-desktop
           bun install --frozen-lockfile
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify the stage renderer contract
+        env:
+          ARDOR_DESKTOP_UI_REQUIREMENTS_SOURCE: workspace-snapshot
+        run: |
+          $requirements = Get-Content ardor-desktop/desktop-ui-requirements.json -Raw | ConvertFrom-Json
+          if ((git -C solutions-ui rev-parse HEAD) -ne $env:UI_SHA) { throw 'Unexpected UI checkout' }
+          $requirements.solutionsUiRef = $env:UI_SHA
+          $requirements | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 .desktop-ui-requirements.snapshot.json
+          node ardor-desktop/scripts/verify-desktop-ui-contract.mjs solutions-ui $env:UI_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Run the Windows stage packaging pipeline
         working-directory: ardor-desktop
         run: |
           $env:ARDOR_AGENT_CHAT_PACKAGE_DIR = Join-Path $env:GITHUB_WORKSPACE "agent-chat-app/dist/$env:TILE_APP_VERSION/cloud.ardor.tile-app"
-          node scripts/verify-desktop-ui-contract.mjs ../solutions-ui $env:UI_SHA
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           bun run build:windows:stage1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Verify the packaged application
