@@ -22,6 +22,10 @@ jobs:
       VITE_TILE_APP_REGISTRY_URL: https://ard-3982.azure-stage.dev.ardor.cloud/tile-app-registry
       VITE_TILE_APP_REGISTRY_CHANNEL: ard-3982
       NODE_OPTIONS: --max-old-space-size=6144
+      # The icon generator compares the retained notices with the npm package byte for byte.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: "false"
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
@@ -66,13 +70,7 @@ jobs:
           bun-version: 1.4.4
       - name: Install renderer dependencies
         working-directory: solutions-ui
-        run: |
-          # The icon generator compares the retained notices with the npm package byte for byte.
-          git config --local core.autocrlf false
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          git checkout-index --force --all
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          bun install --frozen-lockfile
+        run: bun install --frozen-lockfile
       - name: Install Desktop dependencies
         working-directory: ardor-desktop
         run: bun install --frozen-lockfile
