@@ -63,6 +63,11 @@ jobs:
       - name: Install renderer and Desktop dependencies
         run: |
           Push-Location solutions-ui
+          # The icon generator compares the retained notices with the npm package byte for byte.
+          git config --local core.autocrlf false
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git checkout-index --force --all
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           bun install --frozen-lockfile
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Pop-Location
