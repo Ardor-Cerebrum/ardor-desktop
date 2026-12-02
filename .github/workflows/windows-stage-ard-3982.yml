@@ -34,8 +34,9 @@ jobs:
       - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
         id: source
         with:
-          app-id: ${{ secrets.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # SECURITY(ARD-3982): Use an app installed only on the QA input repositories with read-only permissions.
+          app-id: ${{ secrets.WINDOWS_QA_APP_ID }}
+          private-key: ${{ secrets.WINDOWS_QA_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: |
             solutions-ui
