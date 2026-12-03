@@ -79,7 +79,7 @@
     "ip-address": "10.7.4",
     "js-yaml": "4.3.2",
     "npm": "11.21.2",
-    "tar": "7.5.22",
+    "tar": "7.5.24",
     "tmp": "0.2.7",
     "undici@^6": "6.29.1",
     "undici@^7": "7.30.1",
@@ -96,7 +96,7 @@
     "electron-sparkle-updater": "0.2.0",
     "electron-squirrel-startup": "^1.0.1",
     "node-pty": "^1.1.0",
-    "ws": "8.21.0"
+    "ws": "8.23.1"
   },
   "patchedDependencies": {
     "electron-sparkle-updater@0.2.0": "patches/electron-sparkle-updater@0.2.0.patch",
