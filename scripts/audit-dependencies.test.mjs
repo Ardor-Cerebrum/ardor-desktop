@@ -17,14 +17,33 @@ import {
   validateMinimatchPatternLimit,
 } from "./audit-dependencies.mjs";
 
-const approvedReport = {};
+const advisory = (id) => ({ url: `https://github.com/advisories/${id}` });
+const tarAdvisories = [
+  "GHSA-25mm-r35j-6hgm",
+  "GHSA-wpwg-r92p-fjjh",
+  "GHSA-rgjp-p5j7-w36x",
+  "GHSA-qv2w-fc3h-pm27",
+  "GHSA-p96f-8xj2-g85p",
+  "GHSA-mpg7-vg3p-wc3m",
+  "GHSA-mhqm-9wj8-w7r4",
+  "GHSA-jmj2-9c5q-vw73",
+  "GHSA-hqgx-p3r3-2cfg",
+  "GHSA-gvrf-jx37-rjv5",
+  "GHSA-6wwr-g865-f46r",
+  "GHSA-4pf9-5fpx-xmr6",
+  "GHSA-3wwj-8j6r-q339",
+  "GHSA-98v3-7xjr-fg83",
+  "GHSA-ffhw-4r4q-5cwv",
+  "GHSA-7c32-79xj-j3jp",
+  "GHSA-72fp-85cc-g945",
+  "GHSA-xm6h-2993-3ch9",
+  "GHSA-9hmx-4f52-v64x",
+].map(advisory);
+const approvedReport = { tar: tarAdvisories };
 const approvedBundleReport = {
-  ...approvedReport,
-  glob: [
-    { url: "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4" },
-    { url: "https://github.com/advisories/GHSA-qxr8-q827-836c" },
-  ],
-  minimatch: [{ url: "https://github.com/advisories/GHSA-g3hv-75wg-m249" }],
+  glob: [advisory("GHSA-3g3m-2fjr-6pw4"), advisory("GHSA-qxr8-q827-836c")],
+  minimatch: [advisory("GHSA-g3hv-75wg-m249"), advisory("GHSA-c859-jr93-m5j4")],
+  tar: [...tarAdvisories, advisory("GHSA-ph3c-p786-j4rp")],
 };
 const packageJson = {
   devDependencies: { "@electron-forge/cli": "8.0.1" },
@@ -34,7 +53,7 @@ const packageJson = {
 // every pinned tooling version in a synthetic lockfile.
 const lockfile = readFileSync(new URL("../bun.lock", import.meta.url), "utf8");
 
-test("accepts an advisory-free resolved graph and the reviewed dependency boundary", () => {
+test("accepts the reviewed tar findings and the reviewed dependency boundary", () => {
   assert.doesNotThrow(() => validateAuditReport(approvedReport, new Date("2026-12-14T23:59:59Z")));
   assert.doesNotThrow(() => validateDependencyBoundary(packageJson, lockfile));
 });
@@ -42,8 +61,16 @@ test("accepts an advisory-free resolved graph and the reviewed dependency bounda
 test("rejects the obsolete minimatch exception, new findings, and an expired review", () => {
   const now = new Date("2026-11-07T00:00:00Z");
   assert.throws(
-    () => validateAuditReport({ minimatch: approvedBundleReport.minimatch }, now),
-    /finding set changed \(expected: none; got: minimatch\)/,
+    () => validateAuditReport({ ...approvedReport, minimatch: approvedBundleReport.minimatch }, now),
+    /finding set changed \(expected: tar; got: tar, minimatch\)/,
+  );
+  assert.throws(() => validateAuditReport({}, now), /finding set changed \(expected: tar; got: none\)/);
+  for (const tar of [tarAdvisories.slice(1), [...tarAdvisories, advisory("GHSA-ph3c-p786-j4rp")]]) {
+    assert.throws(() => validateAuditReport({ tar }, now), /Unexpected tar/);
+  }
+  assert.throws(
+    () => validateAuditReport({ tar: [...tarAdvisories.slice(1), advisory("GHSA-aaaa-bbbb-cccc")] }, now),
+    /Unapproved tar/,
   );
   assert.throws(
     () =>
@@ -116,7 +143,7 @@ test("rejects additional bundle packages, missing findings, and duplicate adviso
   assert.throws(() => validateNpmBundleAuditReport({ ...approvedBundleReport, minimatch: [] }, now), /Unexpected/);
   assert.throws(
     () => validateNpmBundleAuditReport({ ...approvedBundleReport, minimatch: Array(2).fill(approvedBundleReport.minimatch[0]) }, now),
-    /Unexpected/,
+    /Unapproved/,
   );
 });
 
@@ -133,6 +160,10 @@ test("rejects changes to reviewed tooling versions, copies, and incoming edges",
     lockfile.replace('"npm": ["npm@11.21.2"', '"npm": ["npm@11.21.3"'),
     lockfile.replace("@semantic-release/npm@13.2.0", "@semantic-release/npm@13.2.1"),
     lockfile.replace("postcss-selector-parser@7.1.7", "postcss-selector-parser@7.1.8"),
+    lockfile.replace('"tar": ["tar@7.5.24"', '"tar": ["tar@8.1.0"'),
+    lockfile.replace('"npm/tar": ["tar@7.5.24"', '"npm/tar": ["tar@7.5.22"'),
+    lockfile.replace('"tar": "^7.5.7"', '"tar": "*"'),
+    `${lockfile}\n"other": ["other@1.0.0", "", { "dependencies": { "tar": "^7.5.24" } }],`,
     lockfile.replace("@npmcli/query@5.0.0", "@npmcli/query@5.0.1"),
     `${lockfile}\n"postcss-selector-parser": ["postcss-selector-parser@7.1.4", "", {}],`,
     lockfile.replace('"http-cache-semantics": "^4.1.1"', '"http-cache-semantics": "*"'),
@@ -144,7 +175,7 @@ test("rejects changes to reviewed tooling versions, copies, and incoming edges",
 });
 
 test("rejects direct and transitive runtime paths to reviewed tooling", () => {
-  for (const name of ["braces", "http-cache-semantics", "postcss-selector-parser", "glob", "minimatch", "picomatch"]) {
+  for (const name of ["braces", "http-cache-semantics", "postcss-selector-parser", "glob", "minimatch", "picomatch", "tar"]) {
     assert.throws(() => validateDependencyBoundary({ ...packageJson, dependencies: { [name]: "*" } }, lockfile), /runtime|transitive/);
     assert.throws(() => validateDependencyBoundary({ ...packageJson, devDependencies: { ...packageJson.devDependencies, [name]: "*" } }, lockfile), /transitive/);
   }
