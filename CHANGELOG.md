@@ -1,3 +1,10 @@
+## [0.9.10](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.9...v0.9.10) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ARD-4024:** override patched tar and ws for the dependency audit ([ebae5da](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/ebae5daeef2f92ba105188463319e52f9c4a39d9))
+
 ## [0.9.9](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.8...v0.9.9) (2026-12-01)
 
 
