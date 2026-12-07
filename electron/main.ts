@@ -80,6 +80,7 @@ import { installSoleWebAuthnAccountSelection } from "./browser/webauthn-account-
 import { isAllowedExternalUrl, openExternalUrl } from "./external-url.js";
 import { focusMainWindow as focusDesktopMainWindow } from "./focus-main-window.js";
 import { MAIN_WINDOW_STARTUP_VISIBILITY, stageMainWindowReveal } from "./main-window-startup.js";
+import { createShellRendererRecovery } from "./shell-renderer-recovery.js";
 import { configureMacOSAutofillPolicy } from "./macos-autofill-policy.js";
 import { DesktopNotificationController } from "./notification-controller.js";
 import {
@@ -397,8 +398,23 @@ function createMainWindow(): BrowserWindow {
     },
   });
   const terminalOwnerId = window.webContents.id;
+  const resetNativePanesForShell = () => {
+    if (mainWindow !== window) return;
+    browserPaneController?.releaseAllClaims();
+    artifactPaneController?.hideAll();
+  };
+  const handleShellRendererGone = createShellRendererRecovery({
+    hideNativePanes: resetNativePanesForShell,
+    isQuitting: () => quitPersistencePromise !== undefined || quitPersistenceComplete || quitForUpdate,
+    reloadShell: () => loadShell(window),
+  });
+  window.webContents.on("did-start-navigation", (details) => {
+    // NOTE(ARD-4058): Native panes and claims belong to one shell document, so any document replacement resets them.
+    if (details.isMainFrame && !details.isSameDocument) resetNativePanesForShell();
+  });
 
-  window.webContents.on("render-process-gone", () => {
+  window.webContents.on("render-process-gone", (_event, details) => {
+    handleShellRendererGone(details.reason);
     terminalGateway?.beginOwnerRecovery(terminalOwnerId);
     const existing = terminalOwnerCleanupTimers.get(terminalOwnerId);
     if (existing) clearTimeout(existing);
@@ -454,8 +470,13 @@ function createMainWindow(): BrowserWindow {
       backgroundWindowLifecycle = undefined;
     }
   });
-  void window.loadURL(`${SHELL_ORIGIN}/index.html`);
+  loadShell(window);
   return window;
+}
+
+function loadShell(window: BrowserWindow): void {
+  if (window.isDestroyed()) return;
+  window.loadURL(`${SHELL_ORIGIN}/index.html`).catch(() => undefined);
 }
 
 function registerShellProtocolClient(): void {
