@@ -1,3 +1,10 @@
+## [0.9.12](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.11...v0.9.12) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ARD-4069:** accept the reviewed glob and tar advisories in the dependency audit ([8af6973](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/8af6973388d5f3aaab664dbca5ea4b49bdc7b25d))
+
 ## [0.9.11](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.10...v0.9.11) (2026-12-07)
 
 
