@@ -11,10 +11,52 @@ import { validateInstalledPicomatch } from "./picomatch-security.mjs";
 // runtime graph.
 export const AUDIT_REVIEW_DATE = "2026-12-15";
 
-// SECURITY(ARD-3833): GitHub withdrew GHSA-fc5q-39xc-vjpf on 2026-11-18, so the
-// resolved graph must be advisory-free again. The picomatch patches stay verified
-// below; npm's real bundle is audited separately.
-const APPROVED_ADVISORIES = new Map();
+// SECURITY(ARD-4024): tar fixes these advisories only in 8.x, and tar 8 removed
+// the stream API that node-gyp 12.4.0/13.1.0 (latest) pipe header downloads into,
+// so an override breaks native rebuilds. tar runs only inside node-gyp, which
+// extracts Node/Electron header archives fetched over HTTPS from official dist
+// servers; Sparkle's copy ships in app.asar but only its build CLI loads it. The
+// exact 7.5.24 copies and consumers are pinned in REVIEWED_TOOLING. Remove when
+// node-gyp supports tar 8; otherwise review before AUDIT_REVIEW_DATE.
+const TAR_7_ADVISORIES = [
+  "https://github.com/advisories/GHSA-25mm-r35j-6hgm",
+  "https://github.com/advisories/GHSA-wpwg-r92p-fjjh",
+  "https://github.com/advisories/GHSA-rgjp-p5j7-w36x",
+  "https://github.com/advisories/GHSA-qv2w-fc3h-pm27",
+  "https://github.com/advisories/GHSA-p96f-8xj2-g85p",
+  "https://github.com/advisories/GHSA-mpg7-vg3p-wc3m",
+  "https://github.com/advisories/GHSA-mhqm-9wj8-w7r4",
+  "https://github.com/advisories/GHSA-jmj2-9c5q-vw73",
+  "https://github.com/advisories/GHSA-hqgx-p3r3-2cfg",
+  "https://github.com/advisories/GHSA-gvrf-jx37-rjv5",
+  "https://github.com/advisories/GHSA-6wwr-g865-f46r",
+  "https://github.com/advisories/GHSA-4pf9-5fpx-xmr6",
+  "https://github.com/advisories/GHSA-3wwj-8j6r-q339",
+  "https://github.com/advisories/GHSA-98v3-7xjr-fg83",
+  "https://github.com/advisories/GHSA-ffhw-4r4q-5cwv",
+  "https://github.com/advisories/GHSA-7c32-79xj-j3jp",
+  "https://github.com/advisories/GHSA-72fp-85cc-g945",
+  "https://github.com/advisories/GHSA-xm6h-2993-3ch9",
+  "https://github.com/advisories/GHSA-9hmx-4f52-v64x",
+  "https://github.com/advisories/GHSA-343g-5v7x-x325",
+  "https://github.com/advisories/GHSA-5qxq-cgm8-6j7r",
+  "https://github.com/advisories/GHSA-9239-v992-p74f",
+];
+
+// SECURITY(ARD-4069): glob 7.2.3 has no release fixing GHSA-c6wh-w8c3-cv3g (an
+// absolute `ignore` pattern skipped when root/cwd contains braces). Its only copies
+// sit under commitizen, rimraf and electron-winstaller's asar, build tooling that
+// REVIEWED_TOOLING pins and keeps out of the runtime graph. Remove when those
+// consumers move to glob 14.0.6+; otherwise review before AUDIT_REVIEW_DATE.
+const GLOB_BRACE_ROOT_ADVISORY = "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g";
+
+// SECURITY(ARD-3833): Apart from tar and glob above, the resolved graph must stay
+// advisory-free. The picomatch patches stay verified below; npm's real bundle is
+// audited separately.
+const APPROVED_ADVISORIES = new Map([
+  ["glob", new Set([GLOB_BRACE_ROOT_ADVISORY])],
+  ["tar", new Set(TAR_7_ADVISORIES)],
+]);
 
 // SECURITY: Only npm 11.21.2's public bundle is excepted. The release uses local
 // `npm version` with publishing, workspaces, lifecycle scripts and network access
@@ -27,8 +69,14 @@ const NPM_BUNDLE_ADVISORIES = new Map([
   ["glob", new Set([
     "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
     "https://github.com/advisories/GHSA-qxr8-q827-836c",
+    GLOB_BRACE_ROOT_ADVISORY,
   ])],
-  ["minimatch", new Set(["https://github.com/advisories/GHSA-g3hv-75wg-m249"])],
+  ["minimatch", new Set([
+    "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+    "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+  ])],
+  // NOTE: npm 11.21.2 bundles tar 7.5.22, which also misses the 7.5.24 fix.
+  ["tar", new Set([...TAR_7_ADVISORIES, "https://github.com/advisories/GHSA-ph3c-p786-j4rp"])],
 ]);
 
 // NOTE: SHA-256 of sorted name -> versions JSON from the untouched public
@@ -91,6 +139,20 @@ const REVIEWED_TOOLING = new Map([
       ["npm/libnpmdiff", "libnpmdiff@8.1.14", "^10.0.3"],
       ["rimraf/glob", "glob@7.2.3", "^3.1.1"],
       ["electron-winstaller/@electron/asar/glob", "glob@7.2.3", "^3.1.1"],
+    ],
+  }],
+  ["tar", {
+    entries: [
+      ["tar", "tar@7.5.24"],
+      ["npm/tar", "tar@7.5.24"],
+    ],
+    consumers: [
+      ["node-gyp", "node-gyp@12.4.0", "^7.5.4"],
+      ["npm", "npm@11.21.2", "^7.5.22"],
+      ["electron-sparkle-updater/node-gyp", "node-gyp@13.1.0", "^7.5.7"],
+      ["npm/libnpmdiff", "libnpmdiff@8.1.14", "^7.5.1"],
+      ["npm/node-gyp", "node-gyp@12.4.0", "^7.5.4"],
+      ["npm/pacote", "pacote@21.5.2", "^7.4.3"],
     ],
   }],
   ["braces", {
@@ -312,10 +374,10 @@ function validateToolingBoundary(packageJson, lockfile) {
 function validateRuntimeDependencies(packageJson, packages) {
   const runtimeRoots = Object.keys({ ...packageJson.dependencies, ...packageJson.optionalDependencies });
   const pending = runtimeRoots.map((name) => resolveDependency(packages, "", name));
-  // Patched picomatch also occurs under Sparkle's node-gyp/tinyglobby subtree.
-  // Its exact consumers and installed patch are checked separately. Unpatched
-  // build-only exceptions must still never enter the runtime graph.
-  const reviewedNames = [...REVIEWED_TOOLING.keys()].filter(name => name !== "picomatch");
+  // NOTE: Patched picomatch and tar also occur under Sparkle's node-gyp subtree. Their
+  // exact consumers (and picomatch's installed patch) are checked separately.
+  // Other build-only exceptions must still never enter the runtime graph.
+  const reviewedNames = [...REVIEWED_TOOLING.keys()].filter(name => name !== "picomatch" && name !== "tar");
   const visited = new Set();
   while (pending.length > 0) {
     const key = pending.pop();

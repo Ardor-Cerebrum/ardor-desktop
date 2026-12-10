@@ -1,3 +1,38 @@
+## [0.9.14](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.13...v0.9.14) (2026-12-09)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.213.0 ([3330ba7](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/3330ba79f1e55655f2e9cc210ce04b32d462fb6a))
+
+## [0.9.13](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.12...v0.9.13) (2026-12-08)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.209.2 ([e901ef3](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/e901ef3e835cc658ed6dc805254b6501c240baac))
+
+## [0.9.12](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.11...v0.9.12) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ARD-4069:** accept the reviewed glob and tar advisories in the dependency audit ([8af6973](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/8af6973388d5f3aaab664dbca5ea4b49bdc7b25d))
+
+## [0.9.11](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.10...v0.9.11) (2026-12-07)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.208.2 ([82fc545](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/82fc5459c762caf904b598e02ecdde3932d930a1))
+
+## [0.9.10](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.9...v0.9.10) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ARD-4024:** override patched tar and ws for the dependency audit ([ebae5da](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/ebae5daeef2f92ba105188463319e52f9c4a39d9))
+
 ## [0.9.9](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.8...v0.9.9) (2026-12-01)
 
 
