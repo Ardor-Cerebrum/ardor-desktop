@@ -1,10 +1,19 @@
 const NATIVE_ROUTE_PREFIX = '/cerebrum-native';
+const IDENTITY_ROUTE_PREFIX = '/identity-workspace-api';
 const STAGE_API_ORIGIN = 'https://azure-stage.dev.ardor.cloud';
 const PRODUCTION_API_ORIGIN = 'https://console.ardor.cloud';
 
 export function isNativeProxyPath(pathname: string): boolean {
-  return pathname === NATIVE_ROUTE_PREFIX || pathname.startsWith(`${NATIVE_ROUTE_PREFIX}/`);
+  return [NATIVE_ROUTE_PREFIX, IDENTITY_ROUTE_PREFIX].some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 }
+
+export function nativeProxyCredentials(pathname: string): 'omit' | 'include' {
+  // SECURITY(ARD-3982): Identity uses the explicit bearer, never cookies ambient to the native session.
+  return pathname === IDENTITY_ROUTE_PREFIX || pathname.startsWith(`${IDENTITY_ROUTE_PREFIX}/`) ? 'omit' : 'include';
+}
+
 
 export function resolveNativeApiOrigin(apiUrl: string | undefined, channel: string): string {
   const fallback = channel === 'prod' ? PRODUCTION_API_ORIGIN : STAGE_API_ORIGIN;

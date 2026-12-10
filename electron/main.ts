@@ -96,8 +96,10 @@ import { TerminalGateway } from "./terminal/gateway.js";
 import { runPackagedTerminalSmoke } from "./terminal/packaged-smoke.js";
 import { isWellFormedString, TERMINAL_LIMITS, utf8ByteLength } from "./terminal/protocol.js";
 import { isTerminalShellProfileId } from "./terminal/shell-profile.js";
+import { API_PROXY_ORIGIN_ARGUMENT } from "./api-proxy-capability.js";
 import {
   buildNativeProxyUrl,
+  nativeProxyCredentials,
   isNativeProxyPath,
   resolveNativeApiOrigin,
   sanitizeNativeProxyHeaders,
@@ -314,7 +316,7 @@ async function proxyNativeRequest(request: GlobalRequest): Promise<Response> {
   const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
   return session.defaultSession.fetch(buildNativeProxyUrl(request.url, apiOrigin), {
     body,
-    credentials: "include",
+    credentials: nativeProxyCredentials(new URL(request.url).pathname),
     headers: sanitizeNativeProxyHeaders(request.headers, apiOrigin),
     method,
     redirect: "manual",
@@ -394,6 +396,9 @@ function createMainWindow(): BrowserWindow {
       nodeIntegrationInSubFrames: false,
       webviewTag: false,
       preload: resolve(app.getAppPath(), "dist", "electron", "preload.cjs"),
+      additionalArguments: [
+        `${API_PROXY_ORIGIN_ARGUMENT}${resolveNativeApiOrigin(process.env.VITE_API_URL, desktopChannel)}`,
+      ],
     },
   });
   const terminalOwnerId = window.webContents.id;
@@ -1005,6 +1010,8 @@ if (shouldStartDesktopApplication && !isPackagedTerminalSmoke && !app.requestSin
     protocol.handle(SHELL_SCHEME, (request) => serveAppAsset(request));
     configureAuth0TokenCors();
     const nativeApiOrigin = resolveNativeApiOrigin(process.env.VITE_API_URL, desktopChannel);
+    // PERF(ARD-3982): Start DNS/TLS while the renderer boots, before its first authenticated API request.
+    session.defaultSession.preconnect({ url: nativeApiOrigin, numSockets: 1 });
     nativeWebSocketProxy = new NativeWebSocketProxy({
       allowedOrigin: SHELL_ORIGIN,
       apiOrigin: nativeApiOrigin,

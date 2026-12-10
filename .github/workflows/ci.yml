@@ -92,7 +92,7 @@ jobs:
           bun run test:release-assets
           bun run test:terminal
           bun run test:terminal-native
-          bun test electron/auth/*.test.ts electron/browser/*.test.ts electron/updater.test.ts electron/native-websocket-proxy.test.ts
+          bun test electron/auth/*.test.ts electron/browser/*.test.ts electron/updater.test.ts electron/native-websocket-proxy.test.ts electron/native-proxy.test.ts electron/api-proxy-capability.test.ts
 
       - name: Make production ad-hoc macOS shell with a UI fixture
         working-directory: .

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import { readApiProxyOrigin } from "./api-proxy-capability.js";
 
 import type {
   ArdorDesktopBridge,
@@ -63,6 +64,7 @@ function subscribe<T>(channel: DesktopBridgeChannel, handler: (payload: T) => vo
 
 const bridge: ArdorDesktopBridge = Object.freeze({
   runtime: Object.freeze({
+    apiProxyOrigin: readApiProxyOrigin(process.argv),
     getInfo: () => invoke<RuntimeInfo>("desktop:runtime:get-info"),
   }),
   notifications: Object.freeze({
