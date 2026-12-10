@@ -459,6 +459,7 @@ export interface BrowserSavePasswordPromptEvent {
 
 export interface ArdorDesktopBridge {
   readonly runtime: {
+    readonly apiProxyOrigin?: string;
     getInfo(): Promise<RuntimeInfo>;
   };
   readonly notifications: {
