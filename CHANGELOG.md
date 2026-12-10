@@ -1,3 +1,10 @@
+## [0.9.15](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.14...v0.9.15) (2026-12-10)
+
+
+### Performance Improvements
+
+* **ARD-3982:** avoid Desktop identity preflight waits ([#132](https://github.com/Ardor-Cerebrum/ardor-desktop/issues/132)) ([48ac1ec](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/48ac1ec595333154cc9631ee047765b3be1a2ee1))
+
 ## [0.9.14](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.13...v0.9.14) (2026-12-09)
 
 
