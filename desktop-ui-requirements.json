@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
-  "solutionsUiTag": "v3.208.2",
-  "solutionsUiRef": "e5cf9f98c5ff5df9d880b291271f9e91c69012e0",
+  "solutionsUiTag": "v3.220.0",
+  "solutionsUiRef": "84210008b3fd49c2d1ecc1b65e60dd19b00840fb",
   "bridgeGlobal": "ardorDesktop",
   "requiredCapabilities": [
     "runtime",
