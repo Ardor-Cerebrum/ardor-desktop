@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildNativeProxyUrl,
   isNativeProxyPath,
+  nativeProxyCredentials,
   resolveNativeApiOrigin,
   sanitizeNativeProxyHeaders,
 } from "./native-proxy";
@@ -39,5 +40,24 @@ describe("desktop Cerebrum native relay", () => {
     expect(headers.get("X-Workspace-ID")).toBe("workspace-1");
     expect(headers.get("Cookie")).toBeNull();
     expect(headers.get("Origin")).toBe("https://api.example");
+  });
+});
+
+describe("desktop identity relay", () => {
+  test("relays the identity prefix and its children without matching sibling assets", () => {
+    expect(isNativeProxyPath("/identity-workspace-api")).toBe(true);
+    expect(isNativeProxyPath("/identity-workspace-api/api/v1/auth/exchange")).toBe(true);
+    expect(isNativeProxyPath("/identity-workspace-api-assets/script.js")).toBe(false);
+    expect(isNativeProxyPath("/identity-workspace-api.example/path")).toBe(false);
+    expect(isNativeProxyPath("/tile-app-registry")).toBe(false);
+  });
+});
+
+describe("identity relay credentials", () => {
+  test("uses the explicit bearer without attaching ambient Identity cookies", () => {
+    expect(nativeProxyCredentials("/identity-workspace-api/api/v1/users/me/")).toBe("omit");
+    expect(nativeProxyCredentials("/identity-workspace-api")).toBe("omit");
+    expect(nativeProxyCredentials("/cerebrum-native/session")).toBe("include");
+    expect(nativeProxyCredentials("/identity-workspace-api-assets/file.js")).toBe("include");
   });
 });

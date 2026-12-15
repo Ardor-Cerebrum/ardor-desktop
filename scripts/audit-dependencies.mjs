@@ -38,12 +38,23 @@ const TAR_7_ADVISORIES = [
   "https://github.com/advisories/GHSA-72fp-85cc-g945",
   "https://github.com/advisories/GHSA-xm6h-2993-3ch9",
   "https://github.com/advisories/GHSA-9hmx-4f52-v64x",
+  "https://github.com/advisories/GHSA-343g-5v7x-x325",
+  "https://github.com/advisories/GHSA-5qxq-cgm8-6j7r",
+  "https://github.com/advisories/GHSA-9239-v992-p74f",
 ];
 
-// SECURITY(ARD-3833): Apart from tar above, the resolved graph must stay
+// SECURITY(ARD-4069): glob 7.2.3 has no release fixing GHSA-c6wh-w8c3-cv3g (an
+// absolute `ignore` pattern skipped when root/cwd contains braces). Its only copies
+// sit under commitizen, rimraf and electron-winstaller's asar, build tooling that
+// REVIEWED_TOOLING pins and keeps out of the runtime graph. Remove when those
+// consumers move to glob 14.0.6+; otherwise review before AUDIT_REVIEW_DATE.
+const GLOB_BRACE_ROOT_ADVISORY = "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g";
+
+// SECURITY(ARD-3833): Apart from tar and glob above, the resolved graph must stay
 // advisory-free. The picomatch patches stay verified below; npm's real bundle is
 // audited separately.
 const APPROVED_ADVISORIES = new Map([
+  ["glob", new Set([GLOB_BRACE_ROOT_ADVISORY])],
   ["tar", new Set(TAR_7_ADVISORIES)],
 ]);
 
@@ -58,6 +69,7 @@ const NPM_BUNDLE_ADVISORIES = new Map([
   ["glob", new Set([
     "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
     "https://github.com/advisories/GHSA-qxr8-q827-836c",
+    GLOB_BRACE_ROOT_ADVISORY,
   ])],
   ["minimatch", new Set([
     "https://github.com/advisories/GHSA-g3hv-75wg-m249",

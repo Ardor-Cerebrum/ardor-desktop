@@ -38,10 +38,14 @@ const tarAdvisories = [
   "GHSA-72fp-85cc-g945",
   "GHSA-xm6h-2993-3ch9",
   "GHSA-9hmx-4f52-v64x",
+  "GHSA-343g-5v7x-x325",
+  "GHSA-5qxq-cgm8-6j7r",
+  "GHSA-9239-v992-p74f",
 ].map(advisory);
-const approvedReport = { tar: tarAdvisories };
+const globAdvisory = advisory("GHSA-c6wh-w8c3-cv3g");
+const approvedReport = { glob: [globAdvisory], tar: tarAdvisories };
 const approvedBundleReport = {
-  glob: [advisory("GHSA-3g3m-2fjr-6pw4"), advisory("GHSA-qxr8-q827-836c")],
+  glob: [advisory("GHSA-3g3m-2fjr-6pw4"), advisory("GHSA-qxr8-q827-836c"), globAdvisory],
   minimatch: [advisory("GHSA-g3hv-75wg-m249"), advisory("GHSA-c859-jr93-m5j4")],
   tar: [...tarAdvisories, advisory("GHSA-ph3c-p786-j4rp")],
 };
@@ -62,14 +66,14 @@ test("rejects the obsolete minimatch exception, new findings, and an expired rev
   const now = new Date("2026-11-07T00:00:00Z");
   assert.throws(
     () => validateAuditReport({ ...approvedReport, minimatch: approvedBundleReport.minimatch }, now),
-    /finding set changed \(expected: tar; got: tar, minimatch\)/,
+    /finding set changed \(expected: glob, tar; got: glob, tar, minimatch\)/,
   );
-  assert.throws(() => validateAuditReport({}, now), /finding set changed \(expected: tar; got: none\)/);
+  assert.throws(() => validateAuditReport({}, now), /finding set changed \(expected: glob, tar; got: none\)/);
   for (const tar of [tarAdvisories.slice(1), [...tarAdvisories, advisory("GHSA-ph3c-p786-j4rp")]]) {
-    assert.throws(() => validateAuditReport({ tar }, now), /Unexpected tar/);
+    assert.throws(() => validateAuditReport({ ...approvedReport, tar }, now), /Unexpected tar/);
   }
   assert.throws(
-    () => validateAuditReport({ tar: [...tarAdvisories.slice(1), advisory("GHSA-aaaa-bbbb-cccc")] }, now),
+    () => validateAuditReport({ ...approvedReport, tar: [...tarAdvisories.slice(1), advisory("GHSA-aaaa-bbbb-cccc")] }, now),
     /Unapproved tar/,
   );
   assert.throws(
@@ -102,6 +106,15 @@ test("checks the actual npm bundle and rejects changed inventories before regist
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, "package.json"), JSON.stringify({ name: "__proto__", version: "1.0.0" }));
   await assert.rejects(() => readNpmBundle(root), /bundle changed/);
+});
+
+test("accepts only the reviewed glob advisory for regular dependencies", () => {
+  const now = new Date("2026-12-14T23:59:59Z");
+  assert.throws(() => validateAuditReport({ tar: tarAdvisories }, now), /finding set changed/);
+  for (const glob of [[], [globAdvisory, globAdvisory], [advisory("GHSA-qxr8-q827-836c")],
+    [globAdvisory, advisory("GHSA-new")]]) {
+    assert.throws(() => validateAuditReport({ ...approvedReport, glob }, now), /Unexpected glob|Unapproved glob/);
+  }
 });
 
 test("npm-only advisories cannot become regular dependency exceptions", () => {
