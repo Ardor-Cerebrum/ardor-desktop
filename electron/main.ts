@@ -19,7 +19,7 @@ import {
 import electronSquirrelStartup from "electron-squirrel-startup";
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
@@ -80,11 +80,6 @@ import { installSoleWebAuthnAccountSelection } from "./browser/webauthn-account-
 import { isAllowedExternalUrl, openExternalUrl } from "./external-url.js";
 import { focusMainWindow as focusDesktopMainWindow } from "./focus-main-window.js";
 import { MAIN_WINDOW_STARTUP_VISIBILITY, stageMainWindowReveal } from "./main-window-startup.js";
-import {
-  createRotatingLineLog,
-  monitorShellRendererHealth,
-  SHELL_RENDERER_HEALTH_LOG_FILE_NAME,
-} from "./shell-renderer-health.js";
 import { configureMacOSAutofillPolicy } from "./macos-autofill-policy.js";
 import { DesktopNotificationController } from "./notification-controller.js";
 import {
@@ -94,6 +89,7 @@ import {
 } from "./sparkle-updater.js";
 import { DesktopUpdater, type DesktopUpdateController } from "./updater.js";
 import { createSecureWindowsUpdater } from "./windows-secure-updater.js";
+import { logShellRendererHealth } from "./shell-renderer-health.js";
 import { resolveMainWindowChrome } from "./window-chrome.js";
 import { resolveWindowsAppUserModelId } from "./windows-app-id.js";
 import { TerminalBrokerSupervisor } from "./terminal/broker-supervisor.js";
@@ -156,7 +152,6 @@ let terminalSupervisor: TerminalBrokerSupervisor | undefined;
 let notificationController: DesktopNotificationController | undefined;
 let backgroundWindowLifecycle: BackgroundWindowLifecycle | undefined;
 let backgroundTray: BackgroundTray<Menu> | undefined;
-let shellRendererHealthLog: ((line: string) => Promise<void>) | undefined;
 const terminalOwnerCleanupTimers = new Map<number, ReturnType<typeof setTimeout>>();
 let desktopRuntimeConfig: DesktopRuntimeConfig | null | undefined;
 let quitPersistenceComplete = false;
@@ -421,13 +416,7 @@ function createMainWindow(): BrowserWindow {
     terminalOwnerCleanupTimers.set(terminalOwnerId, timer);
   });
 
-  const stopShellRendererHealth = monitorShellRendererHealth({
-    target: window.webContents,
-    getProcessMetrics: () => app.getAppMetrics(),
-    appendRecord: getShellRendererHealthLog(),
-    now: () => new Date(),
-  });
-
+  logShellRendererHealth(window.webContents, resolve(app.getPath("logs"), "shell-renderer-health.jsonl"));
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, url) => {
     if (!isTrustedShellUrl(url)) {
@@ -460,7 +449,6 @@ function createMainWindow(): BrowserWindow {
     }
   });
   window.on("closed", () => {
-    stopShellRendererHealth();
     const cleanupTimer = terminalOwnerCleanupTimers.get(terminalOwnerId);
     if (cleanupTimer) clearTimeout(cleanupTimer);
     terminalOwnerCleanupTimers.delete(terminalOwnerId);
@@ -475,11 +463,6 @@ function createMainWindow(): BrowserWindow {
   });
   void window.loadURL(`${SHELL_ORIGIN}/index.html`);
   return window;
-}
-
-function getShellRendererHealthLog(): (line: string) => Promise<void> {
-  shellRendererHealthLog ??= createRotatingLineLog(join(app.getPath("logs"), SHELL_RENDERER_HEALTH_LOG_FILE_NAME));
-  return shellRendererHealthLog;
 }
 
 function registerShellProtocolClient(): void {
