@@ -159,6 +159,23 @@ describe("ArtifactPaneController", () => {
     expect(handle).toMatchObject({ visible: true, backgroundThrottling: true });
   });
 
+  test("hides every live preview without closing it when the shell renderer is gone", async () => {
+    const fake = createFakeHost();
+    const controller = new ArtifactPaneController(fake.host);
+    const opened = await controller.open(
+      "artifact:one",
+      { x: 0, y: 0, width: 600, height: 400 },
+      "https://preview.test/",
+    );
+    const handle = fake.handles.get(`artifact-${opened.generation}`);
+
+    controller.hideAll();
+
+    expect(handle).toMatchObject({ closed: false, visible: false });
+    controller.layout("artifact:one", { x: 0, y: 0, width: 600, height: 400 }, "visible");
+    expect(handle).toMatchObject({ closed: false, visible: true });
+  });
+
   test("reopening a stable context preserves live WebContents state", async () => {
     const fake = createFakeHost();
     const controller = new ArtifactPaneController(fake.host);
