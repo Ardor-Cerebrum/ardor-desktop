@@ -89,6 +89,7 @@ import {
 } from "./sparkle-updater.js";
 import { DesktopUpdater, type DesktopUpdateController } from "./updater.js";
 import { createSecureWindowsUpdater } from "./windows-secure-updater.js";
+import { logShellRendererHealth } from "./shell-renderer-health.js";
 import { resolveMainWindowChrome } from "./window-chrome.js";
 import { resolveWindowsAppUserModelId } from "./windows-app-id.js";
 import { TerminalBrokerSupervisor } from "./terminal/broker-supervisor.js";
@@ -415,6 +416,7 @@ function createMainWindow(): BrowserWindow {
     terminalOwnerCleanupTimers.set(terminalOwnerId, timer);
   });
 
+  logShellRendererHealth(window.webContents, resolve(app.getPath("logs"), "shell-renderer-health.jsonl"));
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, url) => {
     if (!isTrustedShellUrl(url)) {
