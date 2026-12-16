@@ -6,18 +6,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { validateInstalledPicomatch } from "./picomatch-security.mjs";
 
-// NOTE: Reviewed 2026-12-01: npm 11.21.3 and 12.2.3 still bundle glob 13.0.6 and
+// NOTE: Reviewed 2026-12-16: npm 11.21.3 and 12.2.3 still bundle glob 13.0.6 and
 // minimatch 10.2.5. Recheck upstream within two weeks; neither package reaches the
 // runtime graph.
-export const AUDIT_REVIEW_DATE = "2026-12-15";
+export const AUDIT_REVIEW_DATE = "2026-12-30";
 
-// SECURITY(ARD-4024): tar fixes these advisories only in 8.x, and tar 8 removed
-// the stream API that node-gyp 12.4.0/13.1.0 (latest) pipe header downloads into,
-// so an override breaks native rebuilds. tar runs only inside node-gyp, which
-// extracts Node/Electron header archives fetched over HTTPS from official dist
-// servers; Sparkle's copy ships in app.asar but only its build CLI loads it. The
-// exact 7.5.24 copies and consumers are pinned in REVIEWED_TOOLING. Remove when
-// node-gyp supports tar 8; otherwise review before AUDIT_REVIEW_DATE.
+// SECURITY(ARD-4253): npm still bundles tar 7, and these advisories are fixed only in
+// 8.x. The project graph uses tar 8 through node-gyp 13.2, so only npm's bundle is
+// excepted. Remove when npm bundles tar 8; otherwise review before AUDIT_REVIEW_DATE.
+// Drop the node-gyp override once @electron/rebuild accepts node-gyp 13.
 const TAR_7_ADVISORIES = [
   "https://github.com/advisories/GHSA-25mm-r35j-6hgm",
   "https://github.com/advisories/GHSA-wpwg-r92p-fjjh",
@@ -50,12 +47,11 @@ const TAR_7_ADVISORIES = [
 // consumers move to glob 14.0.6+; otherwise review before AUDIT_REVIEW_DATE.
 const GLOB_BRACE_ROOT_ADVISORY = "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g";
 
-// SECURITY(ARD-3833): Apart from tar and glob above, the resolved graph must stay
+// SECURITY(ARD-3833): Apart from glob above, the resolved graph must stay
 // advisory-free. The picomatch patches stay verified below; npm's real bundle is
 // audited separately.
 const APPROVED_ADVISORIES = new Map([
   ["glob", new Set([GLOB_BRACE_ROOT_ADVISORY])],
-  ["tar", new Set(TAR_7_ADVISORIES)],
 ]);
 
 // SECURITY: Only npm 11.21.2's public bundle is excepted. The release uses local
@@ -143,15 +139,14 @@ const REVIEWED_TOOLING = new Map([
   }],
   ["tar", {
     entries: [
-      ["tar", "tar@7.5.24"],
-      ["npm/tar", "tar@7.5.24"],
+      ["tar", "tar@8.1.7"],
+      ["npm/tar", "tar@8.1.7"],
     ],
     consumers: [
-      ["node-gyp", "node-gyp@12.4.0", "^7.5.4"],
+      ["node-gyp", "node-gyp@13.2.0", "^8.0.2"],
       ["npm", "npm@11.21.2", "^7.5.22"],
-      ["electron-sparkle-updater/node-gyp", "node-gyp@13.1.0", "^7.5.7"],
       ["npm/libnpmdiff", "libnpmdiff@8.1.14", "^7.5.1"],
-      ["npm/node-gyp", "node-gyp@12.4.0", "^7.5.4"],
+      ["npm/node-gyp", "node-gyp@13.2.0", "^8.0.2"],
       ["npm/pacote", "pacote@21.5.2", "^7.4.3"],
     ],
   }],
