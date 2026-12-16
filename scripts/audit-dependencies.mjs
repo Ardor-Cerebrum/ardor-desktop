@@ -14,6 +14,7 @@ export const AUDIT_REVIEW_DATE = "2026-12-30";
 // SECURITY(ARD-4253): npm still bundles tar 7, and these advisories are fixed only in
 // 8.x. The project graph uses tar 8 through node-gyp 13.2, so only npm's bundle is
 // excepted. Remove when npm bundles tar 8; otherwise review before AUDIT_REVIEW_DATE.
+// Drop the node-gyp override once @electron/rebuild accepts node-gyp 13.
 const TAR_7_ADVISORIES = [
   "https://github.com/advisories/GHSA-25mm-r35j-6hgm",
   "https://github.com/advisories/GHSA-wpwg-r92p-fjjh",

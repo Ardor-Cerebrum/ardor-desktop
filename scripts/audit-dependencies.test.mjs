@@ -70,7 +70,8 @@ test("rejects the obsolete minimatch exception, new findings, and an expired rev
   );
   assert.throws(() => validateAuditReport({}, now), /finding set changed \(expected: glob; got: none\)/);
   assert.throws(() => validateAuditReport({ ...approvedReport, tar: tarAdvisories }, now), /finding set changed/);
-  for (const tar of [tarAdvisories, [...tarAdvisories, advisory("GHSA-aaaa-bbbb-cccc")]]) {
+  const unknown = advisory("GHSA-aaaa-bbbb-cccc");
+  for (const tar of [tarAdvisories, [...tarAdvisories, unknown], [...approvedBundleReport.tar, unknown]]) {
     assert.throws(() => validateNpmBundleAuditReport({ ...approvedBundleReport, tar }, now), /Unexpected tar|Unapproved tar/);
   }
   assert.throws(
