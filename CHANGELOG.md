@@ -1,3 +1,45 @@
+## [0.9.25](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.24...v0.9.25) (2026-12-20)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.231.0 ([ad2b263](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/ad2b263a28dc1152bdfe2403eeabaaed07a0053d))
+
+## [0.9.24](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.23...v0.9.24) (2026-12-20)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.230.0 ([a947f7c](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/a947f7cd558cc6007d055db928f00c2304898b52))
+
+## [0.9.23](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.22...v0.9.23) (2026-12-18)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.229.2 ([5f2329e](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/5f2329e1aec2462bf2d81d319d0bdd742e3d450d))
+
+## [0.9.22](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.21...v0.9.22) (2026-12-18)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.229.0 ([89deb22](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/89deb22f0f1306181f22623b5bfe645ff1bbd5de))
+
+## [0.9.21](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.20...v0.9.21) (2026-12-18)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.227.0 ([ec34e49](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/ec34e49748b5af61fc91483242f96e202769db61))
+
+## [0.9.20](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.19...v0.9.20) (2026-12-17)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.225.1 ([d83a620](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/d83a620a5f4622f327afe50605330132f7892e94))
+
 ## [0.9.19](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.18...v0.9.19) (2026-12-16)
 
 
