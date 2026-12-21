@@ -135,23 +135,26 @@ describe("DesktopAuthCallbackServer", () => {
     });
     server.onConnectorResult((result) => results.push(result));
 
+    const oauthState = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl";
+    const code = "provider-code-secret_1";
+    const query = `/connector/callback?connector=gitlab&status=confirm&state=${state}&oauth_state=${oauthState}&code=${code}`;
+
     await server.start();
     try {
       server.beginConnection(state);
-      const returned = await fetch(
-        callbackUrl(listenPort, `/connector/callback?connector=gitlab&status=connected&state=${state}`),
-      );
+      const returned = await fetch(callbackUrl(listenPort, query));
       const page = await returned.text();
 
       expect(returned.status).toBe(200);
-      expect(page).toContain("Connected");
+      expect(page).toContain("Finishing in Ardor Desktop");
       expect(page).toContain("Return to Ardor");
+      // The provider's answer goes only to the app over IPC, never into the page.
+      expect(page).not.toContain(code);
+      expect(page).not.toContain(oauthState);
       expect(focused).toBe(1);
-      expect(results).toEqual([{ provider: "gitlab", status: "connected" }]);
+      expect(results).toEqual([{ provider: "gitlab", status: "confirm", oauthState, code }]);
 
-      const replay = await fetch(
-        callbackUrl(listenPort, `/connector/callback?connector=gitlab&status=connected&state=${state}`),
-      );
+      const replay = await fetch(callbackUrl(listenPort, query));
       expect(replay.status).toBe(400);
       expect(focused).toBe(1);
       expect(results).toHaveLength(1);

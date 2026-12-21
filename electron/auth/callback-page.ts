@@ -159,16 +159,22 @@ export function renderAuthCallbackPage(status: number, message: string, focusTok
   });
 }
 
-/** NOTE: What the browser shows once a connector sign-in is over; the same Return to Ardor handoff as sign-in. */
+/**
+ * NOTE: What the browser shows once a connector sign-in is back; the same Return to Ardor handoff as sign-in.
+ * `confirm` is not "connected" yet: the app still has to finish the connection.
+ */
 export function renderConnectorCallbackPage(status: DesktopConnectorStatus, focusToken?: string): string {
-  const connected = status === "connected";
+  const success = status !== "error";
   return renderCallbackPage({
-    success: connected,
-    documentTitle: connected ? "Return to Ardor" : "Connection issue — Ardor",
-    title: connected ? "Connected" : "Not connected",
-    message: connected
-      ? "You can return to Ardor Desktop."
-      : "The connection did not finish. Return to Ardor Desktop and try again.",
+    success,
+    documentTitle: success ? "Return to Ardor" : "Connection issue — Ardor",
+    title: status === "confirm" ? "Finishing in Ardor Desktop" : success ? "Connected" : "Not connected",
+    message:
+      status === "confirm"
+        ? "Return to Ardor Desktop to finish connecting."
+        : success
+          ? "You can return to Ardor Desktop."
+          : "The connection did not finish. Return to Ardor Desktop and try again.",
     focusToken,
   });
 }
