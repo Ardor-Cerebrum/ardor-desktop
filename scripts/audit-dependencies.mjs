@@ -49,11 +49,18 @@ const TAR_7_ADVISORIES = [
 // otherwise review before AUDIT_REVIEW_DATE.
 const PLIST_BINARY_RECURSION_ADVISORY = "https://github.com/advisories/GHSA-rwwr-mcmf-whxp";
 
-// SECURITY(ARD-3833): Apart from plist above, the resolved graph must stay
+// SECURITY(ARD-4322): GHSA-fc4x-77cm-c82f is code injection through promzard's
+// context property names, with no fixed release. The only copy is bundled in npm and
+// serves `npm init`; the release runs only `npm version`. Remove when npm bundles a
+// fixed promzard; otherwise review before AUDIT_REVIEW_DATE.
+const PROMZARD_CONTEXT_INJECTION_ADVISORY = "https://github.com/advisories/GHSA-fc4x-77cm-c82f";
+
+// SECURITY(ARD-3833): Apart from the two above, the resolved graph must stay
 // advisory-free. The picomatch patches stay verified below; npm's real bundle is
 // audited separately.
 const APPROVED_ADVISORIES = new Map([
   ["plist", new Set([PLIST_BINARY_RECURSION_ADVISORY])],
+  ["promzard", new Set([PROMZARD_CONTEXT_INJECTION_ADVISORY])],
 ]);
 
 // SECURITY: Only npm 11.21.2's public bundle is excepted. The release uses local
@@ -64,6 +71,7 @@ const APPROVED_ADVISORIES = new Map([
 // Remove these exceptions when official npm includes the fixes; otherwise review
 // before AUDIT_REVIEW_DATE or whenever the release invocation/bundle changes.
 const NPM_BUNDLE_ADVISORIES = new Map([
+  ["promzard", new Set([PROMZARD_CONTEXT_INJECTION_ADVISORY])],
   ["glob", new Set([
     "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
     "https://github.com/advisories/GHSA-qxr8-q827-836c",
@@ -159,6 +167,14 @@ const REVIEWED_TOOLING = new Map([
       ["@electron/osx-sign", "@electron/osx-sign@2.7.2", "^3.0.5"],
       ["@electron/packager", "@electron/packager@20.3.0", "^3.1.0"],
       ["@electron/universal", "@electron/universal@3.0.6", "^3.1.0"],
+    ],
+  }],
+  ["promzard", {
+    entries: [
+      ["npm/promzard", "promzard@3.0.1"],
+    ],
+    consumers: [
+      ["npm/init-package-json", "init-package-json@8.2.5", "^3.0.1"],
     ],
   }],
   ["braces", {

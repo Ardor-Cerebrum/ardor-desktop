@@ -44,8 +44,10 @@ const tarAdvisories = [
   "GHSA-9239-v992-p74f",
 ].map(advisory);
 const plistAdvisory = advisory("GHSA-rwwr-mcmf-whxp");
-const approvedReport = { plist: [plistAdvisory] };
+const promzardAdvisory = advisory("GHSA-fc4x-77cm-c82f");
+const approvedReport = { plist: [plistAdvisory], promzard: [promzardAdvisory] };
 const approvedBundleReport = {
+  promzard: [promzardAdvisory],
   glob: [advisory("GHSA-3g3m-2fjr-6pw4"), advisory("GHSA-qxr8-q827-836c")],
   minimatch: [advisory("GHSA-g3hv-75wg-m249"), advisory("GHSA-c859-jr93-m5j4")],
   tar: [...tarAdvisories, advisory("GHSA-ph3c-p786-j4rp")],
@@ -58,7 +60,7 @@ const packageJson = {
 // every pinned tooling version in a synthetic lockfile.
 const lockfile = readFileSync(new URL("../bun.lock", import.meta.url), "utf8");
 
-test("accepts the reviewed plist finding and the reviewed dependency boundary", () => {
+test("accepts the reviewed plist and promzard findings and the reviewed dependency boundary", () => {
   assert.doesNotThrow(() => validateAuditReport(approvedReport, new Date("2026-12-29T23:59:59Z")));
   assert.doesNotThrow(() => validateDependencyBoundary(packageJson, lockfile));
 });
@@ -67,9 +69,9 @@ test("rejects the obsolete minimatch exception, new findings, and an expired rev
   const now = new Date("2026-11-07T00:00:00Z");
   assert.throws(
     () => validateAuditReport({ ...approvedReport, minimatch: approvedBundleReport.minimatch }, now),
-    /finding set changed \(expected: plist; got: plist, minimatch\)/,
+    /finding set changed \(expected: plist, promzard; got: plist, promzard, minimatch\)/,
   );
-  assert.throws(() => validateAuditReport({}, now), /finding set changed \(expected: plist; got: none\)/);
+  assert.throws(() => validateAuditReport({}, now), /finding set changed \(expected: plist, promzard; got: none\)/);
   assert.throws(() => validateAuditReport({ ...approvedReport, tar: tarAdvisories }, now), /finding set changed/);
   const unknown = advisory("GHSA-aaaa-bbbb-cccc");
   for (const tar of [tarAdvisories, [...tarAdvisories, unknown], [...approvedBundleReport.tar, unknown]]) {
@@ -107,12 +109,15 @@ test("checks the actual npm bundle and rejects changed inventories before regist
   await assert.rejects(() => readNpmBundle(root), /bundle changed/);
 });
 
-test("accepts only the reviewed plist advisory for regular dependencies", () => {
+test("accepts only the reviewed plist and promzard advisories for regular dependencies", () => {
   const now = new Date("2026-12-29T23:59:59Z");
   assert.throws(() => validateAuditReport({}, now), /finding set changed/);
   for (const plist of [[], [plistAdvisory, plistAdvisory], [advisory("GHSA-qxr8-q827-836c")],
     [plistAdvisory, advisory("GHSA-new")]]) {
     assert.throws(() => validateAuditReport({ ...approvedReport, plist }, now), /Unexpected plist|Unapproved plist/);
+  }
+  for (const promzard of [[], [promzardAdvisory, advisory("GHSA-new")], [advisory("GHSA-new")]]) {
+    assert.throws(() => validateAuditReport({ ...approvedReport, promzard }, now), /Unexpected promzard|Unapproved promzard/);
   }
 });
 
