@@ -1,3 +1,11 @@
+## [0.9.26](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.25...v0.9.26) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ARD-4322:** accept the plist advisory and drop the stale glob exception ([1c14a70](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/1c14a70b58f3a0924c0224ed3111afc0fdd3ddfe))
+* **ARD-4322:** accept the promzard advisory in the npm bundle ([c0bbf05](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/c0bbf05a6e052372b77f325b0e5697a4d93a9832))
+
 ## [0.9.25](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.24...v0.9.25) (2026-12-20)
 
 
