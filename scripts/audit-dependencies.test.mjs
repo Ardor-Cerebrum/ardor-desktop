@@ -111,7 +111,7 @@ test("checks the actual npm bundle and rejects changed inventories before regist
 test("accepts only the reviewed promzard advisory for regular dependencies", () => {
   const now = new Date("2026-12-29T23:59:59Z");
   assert.throws(() => validateAuditReport({}, now), /finding set changed/);
-  for (const promzard of [[], [promzardAdvisory, advisory("GHSA-new")], [advisory("GHSA-new")]]) {
+  for (const promzard of [[], [promzardAdvisory, promzardAdvisory], [promzardAdvisory, advisory("GHSA-new")], [advisory("GHSA-new")]]) {
     assert.throws(() => validateAuditReport({ ...approvedReport, promzard }, now), /Unexpected promzard|Unapproved promzard/);
   }
 });

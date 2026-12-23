@@ -153,6 +153,16 @@ const REVIEWED_TOOLING = new Map([
       ["npm/pacote", "pacote@21.5.2", "^7.4.3"],
     ],
   }],
+  ["plist", {
+    entries: [
+      ["plist", "plist@3.1.1"],
+    ],
+    consumers: [
+      ["@electron/osx-sign", "@electron/osx-sign@2.7.2", "^3.0.5"],
+      ["@electron/packager", "@electron/packager@20.3.0", "^3.1.0"],
+      ["@electron/universal", "@electron/universal@3.0.6", "^3.1.0"],
+    ],
+  }],
   ["promzard", {
     entries: [
       ["npm/promzard", "promzard@3.0.1"],
