@@ -72,6 +72,10 @@ const APPROVED_ADVISORIES = new Map([
 // before AUDIT_REVIEW_DATE or whenever the release invocation/bundle changes.
 const NPM_BUNDLE_ADVISORIES = new Map([
   ["promzard", new Set([PROMZARD_CONTEXT_INJECTION_ADVISORY])],
+  // NOTE(ARD-4357): slow parsing of crafted selectors, fixed in 7.1.8. npm 11.21.3 and
+  // 12.2.3 still bundle 7.1.6. Only `npm query` and `npm sbom` parse selectors from
+  // outside; the release runs neither.
+  ["postcss-selector-parser", new Set(["https://github.com/advisories/GHSA-67xj-gfww-g738"])],
   ["glob", new Set([
     "https://github.com/advisories/GHSA-3g3m-2fjr-6pw4",
     "https://github.com/advisories/GHSA-qxr8-q827-836c",
@@ -203,7 +207,7 @@ const REVIEWED_TOOLING = new Map([
   }],
   ["postcss-selector-parser", {
     entries: [
-      ["npm/postcss-selector-parser", "postcss-selector-parser@7.1.7"],
+      ["npm/postcss-selector-parser", "postcss-selector-parser@7.2.1"],
     ],
     consumers: [
       ["npm/@npmcli/query", "@npmcli/query@5.0.0", "^7.0.0"],

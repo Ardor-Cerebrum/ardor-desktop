@@ -48,6 +48,7 @@ const promzardAdvisory = advisory("GHSA-fc4x-77cm-c82f");
 const approvedReport = { plist: [plistAdvisory], promzard: [promzardAdvisory] };
 const approvedBundleReport = {
   promzard: [promzardAdvisory],
+  "postcss-selector-parser": [advisory("GHSA-67xj-gfww-g738")],
   glob: [advisory("GHSA-3g3m-2fjr-6pw4"), advisory("GHSA-qxr8-q827-836c")],
   minimatch: [advisory("GHSA-g3hv-75wg-m249"), advisory("GHSA-c859-jr93-m5j4")],
   tar: [...tarAdvisories, advisory("GHSA-ph3c-p786-j4rp")],
@@ -186,7 +187,7 @@ test("rejects changes to reviewed tooling versions, copies, and incoming edges",
     lockfile.replace("micromatch@4.0.8", "micromatch@4.0.9"),
     lockfile.replace('"npm": ["npm@11.21.2"', '"npm": ["npm@11.21.3"'),
     lockfile.replace("@semantic-release/npm@13.2.0", "@semantic-release/npm@13.2.1"),
-    lockfile.replace("postcss-selector-parser@7.1.7", "postcss-selector-parser@7.1.8"),
+    lockfile.replace("postcss-selector-parser@7.2.1", "postcss-selector-parser@7.2.2"),
     lockfile.replace('"tar": ["tar@8.1.7"', '"tar": ["tar@7.5.24"'),
     lockfile.replace('"npm/tar": ["tar@8.1.7"', '"npm/tar": ["tar@7.5.22"'),
     lockfile.replace('"tar": "^8.0.2"', '"tar": "*"'),
