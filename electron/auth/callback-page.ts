@@ -168,16 +168,16 @@ export function renderConnectorCallbackPage(status: DesktopConnectorStatus, focu
   return renderCallbackPage({
     success,
     documentTitle: success ? "Return to Ardor" : "Connection issue — Ardor",
-    title: status === "confirm" ? "Finishing in Ardor Desktop" : success ? "Connected" : "Not connected",
-    message:
-      status === "confirm"
-        ? "Return to Ardor Desktop to finish connecting."
-        : success
-          ? "You can return to Ardor Desktop."
-          : "The connection did not finish. Return to Ardor Desktop and try again.",
+    ...CONNECTOR_PAGE_TEXT[status],
     focusToken,
   });
 }
+
+const CONNECTOR_PAGE_TEXT: Record<DesktopConnectorStatus, { title: string; message: string }> = {
+  confirm: { title: "Finishing in Ardor Desktop", message: "Return to Ardor Desktop to finish connecting." },
+  connected: { title: "Connected", message: "You can return to Ardor Desktop." },
+  error: { title: "Not connected", message: "The connection did not finish. Return to Ardor Desktop and try again." },
+};
 
 function renderCallbackPage(page: {
   success: boolean;
