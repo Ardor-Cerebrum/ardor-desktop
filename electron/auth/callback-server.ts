@@ -13,12 +13,14 @@ import {
   renderAuthFocusPage,
   renderConnectorCallbackPage,
 } from "./callback-page";
-import type { DesktopConnectorResult } from "../bridge-contract";
+import type { DesktopConnectorResult, DesktopConnectorStatus } from "../bridge-contract";
 import { DESKTOP_CONNECTOR_CALLBACK_URL, DesktopConnectorCallbackStore } from "./connector-callback-store";
 
 // NOTE: The focus page runs one inline script; the browser may run it only if the header names its hash.
 const FOCUS_SCRIPT_HASH = `sha256-${createHash("sha256").update(FOCUS_SCRIPT_SOURCE).digest("base64")}`;
 const DESKTOP_AUTH_FOCUS_URL = "http://127.0.0.1:17631/auth/focus";
+// NOTE(ARD-4267): The browser is sent here after a connector return, so the provider's code leaves its address and history.
+const DESKTOP_CONNECTOR_DONE_URL = "http://127.0.0.1:17631/connector/done";
 const DEFAULT_CALLBACK_PORT = Number(new URL(DESKTOP_AUTH_CALLBACK_URL).port);
 const DEFAULT_FOCUS_TOKEN_TTL_MS = 600_000;
 
@@ -52,6 +54,7 @@ export class DesktopAuthCallbackServer {
   private readonly connectorListeners = new Set<(result: DesktopConnectorResult) => void>();
   readonly store: DesktopAuthCallbackStore;
   private readonly connectors: DesktopConnectorCallbackStore;
+  private connectorPage: DesktopConnectorStatus | undefined;
 
   constructor(options: DesktopAuthCallbackServerOptions = {}) {
     this.store = new DesktopAuthCallbackStore(options);
@@ -177,6 +180,10 @@ export class DesktopAuthCallbackServer {
       this.handleConnectorRequest(requestUrl, response);
       return;
     }
+    if (route === DESKTOP_CONNECTOR_DONE_URL) {
+      this.handleConnectorDoneRequest(response);
+      return;
+    }
     if (route !== DESKTOP_AUTH_CALLBACK_URL) {
       this.writeHtml(response, 404, renderAuthCallbackPage(404, "This sign-in link is no longer available."));
       return;
@@ -214,8 +221,22 @@ export class DesktopAuthCallbackServer {
     } catch {
       // Keep going: the page below offers the explicit Return to Ardor fallback.
     }
-    this.writeHtml(response, 200, renderConnectorCallbackPage(result.status, this.activeFocusToken()));
+    this.connectorPage = result.status;
+    response
+      .writeHead(303, { location: new URL(DESKTOP_CONNECTOR_DONE_URL).pathname, "cache-control": "no-store", "referrer-policy": "no-referrer" })
+      .end();
     for (const listener of this.connectorListeners) listener(result);
+  }
+
+  /** NOTE: Shown once, right after the return it belongs to; the status alone carries nothing secret. */
+  private handleConnectorDoneRequest(response: ServerResponse): void {
+    const status = this.connectorPage;
+    this.connectorPage = undefined;
+    if (!status) {
+      this.writeHtml(response, 404, renderAuthCallbackPage(404, "This connection link is no longer available."));
+      return;
+    }
+    this.writeHtml(response, 200, renderConnectorCallbackPage(status, this.activeFocusToken()));
   }
 
   private handleFocusRequest(requestUrl: URL, response: ServerResponse): void {

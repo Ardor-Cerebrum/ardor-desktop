@@ -4,7 +4,7 @@ import { DESKTOP_CONNECTOR_CALLBACK_URL, DesktopConnectorCallbackStore, isConnec
 
 const STATE = "d3skt0p-St4te_0123456789abcdef";
 const callback = (query: string) => `${DESKTOP_CONNECTOR_CALLBACK_URL}?${query}`;
-// A signed JWT compact form and a provider code with the URL-safe punctuation providers use.
+// NOTE: A signed JWT compact form and a provider code with the URL-safe punctuation providers use.
 const OAUTH_STATE = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJlX3ZhbHVl-_";
 const CODE = "4/0AeaYSHB-x_y.z~1";
 const good = `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${OAUTH_STATE}&code=${encodeURIComponent(CODE)}`;

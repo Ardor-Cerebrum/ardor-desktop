@@ -90,7 +90,7 @@ export const DESKTOP_CONNECTOR_STATUSES = ["confirm", "error", "connected"] as c
 export type DesktopConnectorStatus = (typeof DESKTOP_CONNECTOR_STATUSES)[number];
 
 /**
- * How a connector sign-in that was opened in the system browser ended, as the browser reported it. `confirm` carries
+ * NOTE: How a connector sign-in that was opened in the system browser ended, as the browser reported it. `confirm` carries
  * the provider's answer, which the signed-in app sends to the finish endpoint; nothing is saved until it does.
  */
 export type DesktopConnectorResult =
