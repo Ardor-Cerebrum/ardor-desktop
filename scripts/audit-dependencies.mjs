@@ -40,26 +40,16 @@ const TAR_7_ADVISORIES = [
   "https://github.com/advisories/GHSA-9239-v992-p74f",
 ];
 
-// SECURITY(ARD-4322): GHSA-rwwr-mcmf-whxp is unbounded recursion in plist's
-// `parseBinary`, listed for every version below 5.0.1. plist 3.1.1 has no binary
-// parser, which validatePlistWithoutBinaryParser checks on the installed copy. Its
-// only consumers are macOS packaging and signing tooling, which REVIEWED_TOOLING
-// pins and keeps out of the runtime graph. plist 5 cannot be forced: it has no
-// default export, which those consumers import. Remove when they move to plist 5.0.1+;
-// otherwise review before AUDIT_REVIEW_DATE.
-const PLIST_BINARY_RECURSION_ADVISORY = "https://github.com/advisories/GHSA-rwwr-mcmf-whxp";
-
 // SECURITY(ARD-4322): GHSA-fc4x-77cm-c82f is code injection through promzard's
 // context property names, with no fixed release. The only copy is bundled in npm and
 // serves `npm init`; the release runs only `npm version`. Remove when npm bundles a
 // fixed promzard; otherwise review before AUDIT_REVIEW_DATE.
 const PROMZARD_CONTEXT_INJECTION_ADVISORY = "https://github.com/advisories/GHSA-fc4x-77cm-c82f";
 
-// SECURITY(ARD-3833): Apart from the two above, the resolved graph must stay
+// SECURITY(ARD-3833): Apart from promzard above, the resolved graph must stay
 // advisory-free. The picomatch patches stay verified below; npm's real bundle is
 // audited separately.
 const APPROVED_ADVISORIES = new Map([
-  ["plist", new Set([PLIST_BINARY_RECURSION_ADVISORY])],
   ["promzard", new Set([PROMZARD_CONTEXT_INJECTION_ADVISORY])],
 ]);
 
@@ -161,16 +151,6 @@ const REVIEWED_TOOLING = new Map([
       ["npm/libnpmdiff", "libnpmdiff@8.1.14", "^7.5.1"],
       ["npm/node-gyp", "node-gyp@13.2.0", "^8.0.2"],
       ["npm/pacote", "pacote@21.5.2", "^7.4.3"],
-    ],
-  }],
-  ["plist", {
-    entries: [
-      ["plist", "plist@3.1.1"],
-    ],
-    consumers: [
-      ["@electron/osx-sign", "@electron/osx-sign@2.7.2", "^3.0.5"],
-      ["@electron/packager", "@electron/packager@20.3.0", "^3.1.0"],
-      ["@electron/universal", "@electron/universal@3.0.6", "^3.1.0"],
     ],
   }],
   ["promzard", {
@@ -325,18 +305,8 @@ export function validateMinimatchPatternLimit(Minimatch) {
   );
 }
 
-export function validatePlistWithoutBinaryParser(plist) {
-  invariant(typeof plist?.parse === "function", "Installed plist no longer parses XML property lists");
-  invariant(
-    !("parseBinary" in plist),
-    "Installed plist has a binary parser; upgrade to 5.0.1+ and remove the plist exception",
-  );
-}
-
 async function validateInstalledTooling(root) {
   await validateInstalledPicomatch(root);
-  const { default: plist } = await import(pathToFileURL(resolve(root, "node_modules/plist/index.js")));
-  validatePlistWithoutBinaryParser(plist);
   for (const format of ["commonjs", "esm"]) {
     const { GlobWalker } = await import(pathToFileURL(resolve(root, `node_modules/glob/dist/${format}/walker.js`)));
     validateGlobAbortHandling(GlobWalker);

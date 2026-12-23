@@ -15,7 +15,6 @@ import {
   validateGlobAbortHandling,
   validateGlobIgnoreBraceLimit,
   validateMinimatchPatternLimit,
-  validatePlistWithoutBinaryParser,
 } from "./audit-dependencies.mjs";
 
 const advisory = (id) => ({ url: `https://github.com/advisories/${id}` });
@@ -43,9 +42,8 @@ const tarAdvisories = [
   "GHSA-5qxq-cgm8-6j7r",
   "GHSA-9239-v992-p74f",
 ].map(advisory);
-const plistAdvisory = advisory("GHSA-rwwr-mcmf-whxp");
 const promzardAdvisory = advisory("GHSA-fc4x-77cm-c82f");
-const approvedReport = { plist: [plistAdvisory], promzard: [promzardAdvisory] };
+const approvedReport = { promzard: [promzardAdvisory] };
 const approvedBundleReport = {
   promzard: [promzardAdvisory],
   "postcss-selector-parser": [advisory("GHSA-67xj-gfww-g738")],
@@ -61,7 +59,7 @@ const packageJson = {
 // every pinned tooling version in a synthetic lockfile.
 const lockfile = readFileSync(new URL("../bun.lock", import.meta.url), "utf8");
 
-test("accepts the reviewed plist and promzard findings and the reviewed dependency boundary", () => {
+test("accepts the reviewed promzard finding and the reviewed dependency boundary", () => {
   assert.doesNotThrow(() => validateAuditReport(approvedReport, new Date("2026-12-29T23:59:59Z")));
   assert.doesNotThrow(() => validateDependencyBoundary(packageJson, lockfile));
 });
@@ -70,9 +68,9 @@ test("rejects the obsolete minimatch exception, new findings, and an expired rev
   const now = new Date("2026-11-07T00:00:00Z");
   assert.throws(
     () => validateAuditReport({ ...approvedReport, minimatch: approvedBundleReport.minimatch }, now),
-    /finding set changed \(expected: plist, promzard; got: plist, promzard, minimatch\)/,
+    /finding set changed \(expected: promzard; got: promzard, minimatch\)/,
   );
-  assert.throws(() => validateAuditReport({}, now), /finding set changed \(expected: plist, promzard; got: none\)/);
+  assert.throws(() => validateAuditReport({}, now), /finding set changed \(expected: promzard; got: none\)/);
   assert.throws(() => validateAuditReport({ ...approvedReport, tar: tarAdvisories }, now), /finding set changed/);
   const unknown = advisory("GHSA-aaaa-bbbb-cccc");
   for (const tar of [tarAdvisories, [...tarAdvisories, unknown], [...approvedBundleReport.tar, unknown]]) {
@@ -110,25 +108,11 @@ test("checks the actual npm bundle and rejects changed inventories before regist
   await assert.rejects(() => readNpmBundle(root), /bundle changed/);
 });
 
-test("accepts only the reviewed plist and promzard advisories for regular dependencies", () => {
+test("accepts only the reviewed promzard advisory for regular dependencies", () => {
   const now = new Date("2026-12-29T23:59:59Z");
   assert.throws(() => validateAuditReport({}, now), /finding set changed/);
-  for (const plist of [[], [plistAdvisory, plistAdvisory], [advisory("GHSA-qxr8-q827-836c")],
-    [plistAdvisory, advisory("GHSA-new")]]) {
-    assert.throws(() => validateAuditReport({ ...approvedReport, plist }, now), /Unexpected plist|Unapproved plist/);
-  }
   for (const promzard of [[], [promzardAdvisory, advisory("GHSA-new")], [advisory("GHSA-new")]]) {
     assert.throws(() => validateAuditReport({ ...approvedReport, promzard }, now), /Unexpected promzard|Unapproved promzard/);
-  }
-});
-
-test("accepts the plist exception only while the installed copy has no binary parser", async () => {
-  const { default: installed } = await import(new URL("../node_modules/plist/index.js", import.meta.url));
-  assert.doesNotThrow(() => validatePlistWithoutBinaryParser(installed));
-  const parse = () => ({});
-  assert.throws(() => validatePlistWithoutBinaryParser({ parse, parseBinary: parse }), /binary parser/);
-  for (const plist of [undefined, {}, { parseBinary: parse }]) {
-    assert.throws(() => validatePlistWithoutBinaryParser(plist), /no longer parses/);
   }
 });
 
