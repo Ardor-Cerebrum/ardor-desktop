@@ -1,3 +1,25 @@
+## [0.9.28](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.27...v0.9.28) (2026-12-23)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.237.1 ([#147](https://github.com/Ardor-Cerebrum/ardor-desktop/issues/147)) ([a30ec11](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/a30ec113240649ee742de78ef6189f315c0c64dc))
+
+## [0.9.27](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.26...v0.9.27) (2026-12-22)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.236.0 ([5dd09a0](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/5dd09a01c4b3d5e1f57cf03f888fe9cbee02f4a3))
+
+## [0.9.26](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.25...v0.9.26) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ARD-4322:** accept the plist advisory and drop the stale glob exception ([1c14a70](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/1c14a70b58f3a0924c0224ed3111afc0fdd3ddfe))
+* **ARD-4322:** accept the promzard advisory in the npm bundle ([c0bbf05](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/c0bbf05a6e052372b77f325b0e5697a4d93a9832))
+
 ## [0.9.25](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.24...v0.9.25) (2026-12-20)
 
 
