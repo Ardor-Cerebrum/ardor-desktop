@@ -1,3 +1,10 @@
+## [0.9.28](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.27...v0.9.28) (2026-12-23)
+
+
+### Bug Fixes
+
+* **release:** bundle solutions-ui v3.237.1 ([#147](https://github.com/Ardor-Cerebrum/ardor-desktop/issues/147)) ([a30ec11](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/a30ec113240649ee742de78ef6189f315c0c64dc))
+
 ## [0.9.27](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.26...v0.9.27) (2026-12-22)
 
 
