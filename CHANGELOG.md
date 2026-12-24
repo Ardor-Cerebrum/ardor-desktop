@@ -1,3 +1,11 @@
+## [0.9.29](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.28...v0.9.29) (2026-12-24)
+
+
+### Bug Fixes
+
+* **ARD-4377:** drop the stale plist audit exception ([68d81be](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/68d81be948e88f66a4eba9ba31791c6928dbee49))
+* **ARD-4377:** keep plist pinned as reviewed build tooling ([c052ed7](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/c052ed72ca6af66e05d7b10565e3d257b3c65267))
+
 ## [0.9.28](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.27...v0.9.28) (2026-12-23)
 
 
