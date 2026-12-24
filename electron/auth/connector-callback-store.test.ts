@@ -79,10 +79,11 @@ describe("DesktopConnectorCallbackStore", () => {
     expect(() => store.accept(callback(query))).toThrow("result is invalid");
   });
 
-  test("accepts oauth_state and code at their longest", () => {
+  test.each([
+    ["longest", "a".repeat(4096), "c".repeat(2048)],
+    ["shortest", "a".repeat(32), "c"],
+  ])("accepts oauth_state and code at their %s", (_case, oauthState, code) => {
     const store = new DesktopConnectorCallbackStore();
-    const oauthState = "a".repeat(4096);
-    const code = "c".repeat(2048);
     store.begin(STATE);
 
     expect(
