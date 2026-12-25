@@ -672,10 +672,7 @@ export class BrowserPaneController {
     if (!context || context.claimantId !== claimantId) {
       return false;
     }
-    context.claimantId = null;
-    context.presentation = "hidden";
-    this.applyLayout(context);
-    this.emit(context);
+    this.releaseContext(context);
     return true;
   }
 
@@ -733,10 +730,15 @@ export class BrowserPaneController {
     return true;
   }
 
-  dispose(): void {
-    for (const transferId of [...this.transfers.keys()]) {
-      this.rollbackTabTransferInternal(transferId, false);
+  releaseAllClaims(): void {
+    this.rollbackAllTransfers({ tolerateFailures: true });
+    for (const context of this.contexts.values()) {
+      this.releaseContext(context);
     }
+  }
+
+  dispose(): void {
+    this.rollbackAllTransfers({ tolerateFailures: false });
     for (const context of [...this.contexts.values()]) {
       this.persist(context, this.snapshot(context));
       this.destroyContext(context);
@@ -1024,6 +1026,24 @@ export class BrowserPaneController {
     this.contexts.delete(context.id);
     context.surface.dispose();
     this.sessionStore?.delete(context.id);
+  }
+
+  private releaseContext(context: BrowserPaneContext): void {
+    context.claimantId = null;
+    context.presentation = "hidden";
+    this.applyLayout(context);
+    this.emit(context);
+  }
+
+  private rollbackAllTransfers({ tolerateFailures }: { tolerateFailures: boolean }): void {
+    for (const transferId of [...this.transfers.keys()]) {
+      try {
+        this.rollbackTabTransferInternal(transferId, false);
+      } catch (error) {
+        // NOTE(ARD-4058): A shell reset must still hide every pane; the failed transfer stays retryable.
+        if (!tolerateFailures) throw error;
+      }
+    }
   }
 
   private destroyContext(context: BrowserPaneContext): void {

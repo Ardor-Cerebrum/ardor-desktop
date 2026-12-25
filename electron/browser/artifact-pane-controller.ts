@@ -155,9 +155,15 @@ export class ArtifactPaneController {
     return true;
   }
 
-  dispose(): void {
+  hideAll(): void {
     for (const context of this.contexts.values()) {
       applyBrowserSurfacePresentation(context.handle, "hidden");
+    }
+  }
+
+  dispose(): void {
+    this.hideAll();
+    for (const context of this.contexts.values()) {
       context.handle.close();
     }
     this.contexts.clear();

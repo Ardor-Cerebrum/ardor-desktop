@@ -392,6 +392,30 @@ describe("BrowserPaneController", () => {
     expect(handle).toMatchObject({ closed: false, visible: true, invalidations: 1 });
   });
 
+  test("hides every pane and drops shell claims when the shell renderer is gone", async () => {
+    const fake = createFakeHost();
+    const controller = new BrowserPaneController(fake.host);
+    const opened = await controller.claim(
+      "browser:session",
+      "surface:crashed-shell",
+      { x: 720, y: 0, width: 720, height: 900 },
+      "https://example.com/",
+    );
+    const handle = fake.handles.get(opened.activeTabId);
+    expect(handle).toMatchObject({ closed: false, visible: true });
+
+    controller.releaseAllClaims();
+
+    expect(handle).toMatchObject({ closed: false, visible: false });
+    expect(controller.getState("browser:session")?.activeTabId).toBe(opened.activeTabId);
+    await controller.claim(
+      "browser:session",
+      "surface:reloaded-shell",
+      { x: 0, y: 0, width: 1440, height: 900 },
+    );
+    expect(handle).toMatchObject({ closed: false, visible: true });
+  });
+
   test("moves a live tab into a new context without closing or reloading its WebContents", async () => {
     const fake = createFakeHost();
     const controller = new BrowserPaneController(fake.host);
