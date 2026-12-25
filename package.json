@@ -1,7 +1,7 @@
 {
   "name": "@ardor/desktop",
   "private": true,
-  "version": "0.9.31",
+  "version": "0.9.32",
   "author": "Ardor",
   "description": "Ardor desktop application",
   "type": "module",
