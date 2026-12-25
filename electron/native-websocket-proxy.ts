@@ -9,7 +9,7 @@ const PRODUCTION_API_ORIGIN = "https://console.ardor.cloud";
 const STAGE_WEBSOCKET_ORIGIN = "wss://azure-stage.dev.ardor.cloud";
 const PRODUCTION_WEBSOCKET_ORIGIN = "wss://console.ardor.cloud";
 const FEATURE_STAGE_API_ORIGIN = /^https:\/\/ard-[1-9]\d*\.azure-stage\.dev\.ardor\.cloud$/;
-const CHANNEL_PATH = /^\/cerebrum-native\/app-server\/[A-Za-z0-9_-]{1,128}(\/tile-apps)?$/;
+const CHANNEL_PATH = /^\/cerebrum-native\/[A-Za-z0-9_/-]+$/;
 const CHANNEL_PROTOCOL = "ardor-realtime.v1";
 
 export interface NativeWebSocketProxyOptions {
@@ -88,7 +88,7 @@ export class NativeWebSocketProxy {
 
   #proxyConnection(client: WebSocket, request: IncomingMessage): void {
     const { pathname } = new URL(request.url ?? "/", "ws://127.0.0.1");
-    if (!CHANNEL_PATH.test(pathname)) {
+    if (!CHANNEL_PATH.test(pathname) || client.protocol !== CHANNEL_PROTOCOL) {
       client.close(1008, "Unsupported native socket path");
       return;
     }

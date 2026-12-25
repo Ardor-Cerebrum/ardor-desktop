@@ -99,7 +99,7 @@ describe("NativeWebSocketProxy", () => {
     await new Promise<void>((resolve) => upstream.close(() => resolve()));
   });
 
-  it("refuses a path outside the native socket routes", async () => {
+  it("refuses a path outside the gateway and a socket without the channel subprotocol", async () => {
     const proxy = new NativeWebSocketProxy({
       allowedOrigin: "ardor://app",
       apiOrigin: "https://azure-stage.dev.ardor.cloud",
@@ -107,13 +107,15 @@ describe("NativeWebSocketProxy", () => {
     });
     await proxy.start();
     try {
-      for (const path of [
-        "/cerebrum-native/app-server?thread=thread-1&mode=live",
-        "/cerebrum-native/app-server/thread-1/other",
-        "/cerebrum-native/threads",
-        "/",
-      ]) {
-        const client = new WebSocket(`ws://127.0.0.1:${proxy.port}${path}`, { headers: { Origin: "ardor://app" } });
+      const channel = ["ardor-realtime.v1", "ardor-ticket.ticket"];
+      for (const [path, protocols] of [
+        ["/cerebrum-native/app-server/thread-1", []],
+        ["/artifact-api/v1/documents/document-1/sync", channel],
+        ["/", channel],
+      ] as const) {
+        const client = new WebSocket(`ws://127.0.0.1:${proxy.port}${path}`, [...protocols], {
+          headers: { Origin: "ardor://app" },
+        });
         client.on("error", () => {});
         const code = await new Promise<number>((resolve) => client.once("close", (closed) => resolve(closed)));
         expect(code).toBe(1008);
