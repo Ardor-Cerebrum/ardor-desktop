@@ -117,6 +117,83 @@ describe("NativeWebSocketProxy", () => {
     await new Promise<void>((resolve) => upstream.close(() => resolve()));
   });
 
+  it("forwards a channel path and its ticket subprotocol without the session cookie", async () => {
+    const observed: { origin?: string; cookie?: string; url?: string; protocols?: string } = {};
+    const upstream = new WebSocketServer({
+      host: "127.0.0.1",
+      port: 0,
+      handleProtocols: (protocols) => (protocols.has("ardor-realtime.v1") ? "ardor-realtime.v1" : false),
+    });
+    await new Promise<void>((resolve) => upstream.once("listening", () => resolve()));
+    const upstreamAddress = upstream.address();
+    if (!upstreamAddress || typeof upstreamAddress === "string") {
+      throw new Error("The upstream test server did not expose a port");
+    }
+    upstream.on("connection", (socket, request) => {
+      observed.origin = request.headers.origin;
+      observed.cookie = request.headers.cookie;
+      observed.url = request.url;
+      observed.protocols = request.headers["sec-websocket-protocol"];
+      socket.on("message", (message) => socket.send(message));
+    });
+    const proxy = new NativeWebSocketProxy({
+      allowedOrigin: "ardor://app",
+      apiOrigin: `http://127.0.0.1:${upstreamAddress.port}`,
+      getCookieHeader: async () => "session=test-session",
+      port: 0,
+      webSocketOrigin: `ws://127.0.0.1:${upstreamAddress.port}`,
+    });
+    await proxy.start();
+
+    const client = new WebSocket(
+      `ws://127.0.0.1:${proxy.port}/cerebrum-native/app-server/thread-1/live?workspace=ignored`,
+      ["ardor-realtime.v1", "ardor-ticket.test-ticket"],
+      { headers: { Origin: "ardor://app" } },
+    );
+    const reply = new Promise<string>((resolve, reject) => {
+      client.once("message", (message) => resolve(message.toString()));
+      client.once("error", reject);
+    });
+    await new Promise<void>((resolve, reject) => {
+      client.once("open", () => resolve());
+      client.once("error", reject);
+    });
+    client.send(JSON.stringify({ type: "ping" }));
+
+    expect(await reply).toBe(JSON.stringify({ type: "ping" }));
+    expect(client.protocol).toBe("ardor-realtime.v1");
+    expect(observed).toEqual({
+      origin: `http://127.0.0.1:${upstreamAddress.port}`,
+      cookie: undefined,
+      url: "/cerebrum-native/app-server/thread-1/live",
+      protocols: "ardor-realtime.v1,ardor-ticket.test-ticket",
+    });
+
+    client.close();
+    await proxy.stop();
+    await new Promise<void>((resolve) => upstream.close(() => resolve()));
+  });
+
+  it("refuses a path outside the native socket routes", async () => {
+    const proxy = new NativeWebSocketProxy({
+      allowedOrigin: "ardor://app",
+      apiOrigin: "https://azure-stage.dev.ardor.cloud",
+      getCookieHeader: async () => "",
+      port: 0,
+    });
+    await proxy.start();
+    try {
+      for (const path of ["/cerebrum-native/app-server/thread-1/other", "/cerebrum-native/threads", "/"]) {
+        const client = new WebSocket(`ws://127.0.0.1:${proxy.port}${path}`, { headers: { Origin: "ardor://app" } });
+        client.on("error", () => {});
+        const code = await new Promise<number>((resolve) => client.once("close", (closed) => resolve(closed)));
+        expect(code).toBe(1008);
+      }
+    } finally {
+      await proxy.stop();
+    }
+  });
+
   it("handles an abnormal local disconnect without throwing", async () => {
     const upstream = new WebSocketServer({ host: "127.0.0.1", port: 0 });
     await new Promise<void>((resolve) => upstream.once("listening", resolve));

@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import WebSocket, { WebSocketServer, type RawData } from "ws";
 
 export const NATIVE_WEBSOCKET_PROXY_HOST = "127.0.0.1";
@@ -10,6 +11,8 @@ const STAGE_WEBSOCKET_ORIGIN = "wss://azure-stage.dev.ardor.cloud";
 const PRODUCTION_WEBSOCKET_ORIGIN = "wss://console.ardor.cloud";
 const FEATURE_STAGE_API_ORIGIN = /^https:\/\/ard-[1-9]\d*\.azure-stage\.dev\.ardor\.cloud$/;
 const NATIVE_QUERY_VALUE = /^[A-Za-z0-9_-]{1,256}$/;
+const CHANNEL_PATH = /^\/cerebrum-native\/app-server\/[A-Za-z0-9_-]{1,128}\/(live|saved|tile-apps)$/;
+const CHANNEL_PROTOCOL = "ardor-realtime.v1";
 
 export interface NativeWebSocketProxyOptions {
   apiOrigin: string;
@@ -50,12 +53,12 @@ export class NativeWebSocketProxy {
     this.#webSocketOrigin = options.webSocketOrigin ?? resolveNativeWebSocketOrigin(options.apiOrigin);
     this.#server = new WebSocketServer({
       host: this.#host,
-      path: NATIVE_WEBSOCKET_PROXY_PATH,
       port: this.#port,
       verifyClient: ({ origin }: { origin: string }) => origin === this.#allowedOrigin,
+      handleProtocols: (protocols) => (protocols.has(CHANNEL_PROTOCOL) ? CHANNEL_PROTOCOL : false),
     });
     this.#server.on("connection", (client, request) => {
-      void this.#proxyConnection(client, request.url ?? NATIVE_WEBSOCKET_PROXY_PATH);
+      void this.#proxyConnection(client, request);
     });
   }
 
@@ -98,8 +101,8 @@ export class NativeWebSocketProxy {
     this.#isStarted = false;
   }
 
-  #remoteUrl(requestUrl: string): string {
-    const query = new URL(requestUrl, "ws://127.0.0.1").searchParams;
+  #remoteUrl(request: URL): string {
+    const query = request.searchParams;
     const upstream = new URL(`${this.#webSocketOrigin}${NATIVE_WEBSOCKET_PROXY_PATH}`);
     const safeQuery = new URLSearchParams();
     for (const key of ["thread", "workspace", "draft"]) {
@@ -115,22 +118,36 @@ export class NativeWebSocketProxy {
     return upstream.toString();
   }
 
-  async #proxyConnection(client: WebSocket, requestUrl: string): Promise<void> {
+  async #openWithCookie(client: WebSocket, url: URL): Promise<WebSocket | undefined> {
     let cookieHeader: string;
     try {
       cookieHeader = await this.#getCookieHeader();
     } catch (error) {
       client.close(1011, "Could not read the desktop session");
       console.error("Native WebSocket proxy could not read session cookies", error);
-      return;
+      return undefined;
     }
-
-    const remote = new WebSocket(this.#remoteUrl(requestUrl), {
+    return new WebSocket(this.#remoteUrl(url), {
       headers: {
         ...(cookieHeader ? { Cookie: cookieHeader } : {}),
         Origin: this.#apiOrigin,
       },
     });
+  }
+
+  async #proxyConnection(client: WebSocket, request: IncomingMessage): Promise<void> {
+    const url = new URL(request.url ?? NATIVE_WEBSOCKET_PROXY_PATH, "ws://127.0.0.1");
+    const channel = CHANNEL_PATH.test(url.pathname);
+    if (!channel && url.pathname !== NATIVE_WEBSOCKET_PROXY_PATH) {
+      client.close(1008, "Unsupported native socket path");
+      return;
+    }
+    const remote = channel
+      ? new WebSocket(`${this.#webSocketOrigin}${url.pathname}`, offeredProtocols(request), {
+          headers: { Origin: this.#apiOrigin },
+        })
+      : await this.#openWithCookie(client, url);
+    if (!remote) return;
     const pendingMessages: Array<{ data: RawData; isBinary: boolean }> = [];
 
     client.on("message", (data, isBinary) => {
@@ -178,6 +195,13 @@ export class NativeWebSocketProxy {
       response.destroy();
     });
   }
+}
+
+function offeredProtocols(request: IncomingMessage): string[] {
+  return (request.headers["sec-websocket-protocol"] ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
 }
 
 function forwardClose(socket: WebSocket, code: number, reason: Buffer): void {
