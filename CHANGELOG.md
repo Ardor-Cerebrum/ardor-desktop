@@ -1,3 +1,33 @@
+# [1.0.0](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.33...v1.0.0) (2026-12-25)
+
+
+* feat(ARD-4397)!: relay only channel sockets to the chat gateway ([#154](https://github.com/Ardor-Cerebrum/ardor-desktop/issues/154)) ([d5552d7](https://github.com/Ardor-Cerebrum/ardor-desktop/commit/d5552d77be2ec7fcb2ad2c3233ca51f26e8f3cb9))
+
+
+### BREAKING CHANGES
+
+* a bundled shell that opens /cerebrum-native/app-server?thread=…
+has no chat. This build needs the shell and the Agent Chat tile of ARD-4397.
+
+Issue: ARD-4397
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+* refactor(ARD-4397): relay any gateway channel, not only the chat's path shape
+
+A new channel of the gateway no longer needs a Desktop release: the relay forwards a
+/cerebrum-native/ path that offers the channel subprotocol, and the gateway checks the
+path and the ticket.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
+* fix(release): bundle solutions-ui v4.0.0
+
+The relay of this branch and the shell that opens chat through a channel ship in one
+Desktop build: either one without the other has no chat.
+
+Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+
 ## [0.9.33](https://github.com/Ardor-Cerebrum/ardor-desktop/compare/v0.9.32...v0.9.33) (2026-12-25)
 
 
