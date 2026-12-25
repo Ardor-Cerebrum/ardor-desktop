@@ -1,38 +1,27 @@
+import type { IncomingMessage } from "node:http";
 import WebSocket, { WebSocketServer, type RawData } from "ws";
 
 export const NATIVE_WEBSOCKET_PROXY_HOST = "127.0.0.1";
 export const NATIVE_WEBSOCKET_PROXY_PORT = 17632;
-export const NATIVE_WEBSOCKET_PROXY_PATH = "/cerebrum-native/app-server";
 
 const STAGE_API_ORIGIN = "https://azure-stage.dev.ardor.cloud";
 const PRODUCTION_API_ORIGIN = "https://console.ardor.cloud";
 const STAGE_WEBSOCKET_ORIGIN = "wss://azure-stage.dev.ardor.cloud";
 const PRODUCTION_WEBSOCKET_ORIGIN = "wss://console.ardor.cloud";
 const FEATURE_STAGE_API_ORIGIN = /^https:\/\/ard-[1-9]\d*\.azure-stage\.dev\.ardor\.cloud$/;
-const NATIVE_QUERY_VALUE = /^[A-Za-z0-9_-]{1,256}$/;
+const CHANNEL_PATH = /^\/cerebrum-native\/[A-Za-z0-9_/-]+$/;
+const CHANNEL_PROTOCOL = "ardor-realtime.v1";
 
 export interface NativeWebSocketProxyOptions {
   apiOrigin: string;
-  getCookieHeader: () => Promise<string>;
   allowedOrigin: string;
   webSocketOrigin?: string;
   host?: string;
   port?: number;
 }
 
-interface NativeCookieStore {
-  get(filter: { url: string }): Promise<Array<{ name: string; value: string }>>;
-}
-
-export async function getNativeWebSocketCookieHeader(apiOrigin: string, cookieStore: NativeCookieStore): Promise<string> {
-  const cookieUrl = new URL(NATIVE_WEBSOCKET_PROXY_PATH, apiOrigin).toString();
-  const cookies = await cookieStore.get({ url: cookieUrl });
-  return cookies.map(({ name, value }) => `${name}=${value}`).join("; ");
-}
-
 export class NativeWebSocketProxy {
   readonly #apiOrigin: string;
-  readonly #getCookieHeader: () => Promise<string>;
   readonly #allowedOrigin: string;
   readonly #host: string;
   readonly #port: number;
@@ -43,19 +32,18 @@ export class NativeWebSocketProxy {
 
   constructor(options: NativeWebSocketProxyOptions) {
     this.#apiOrigin = options.apiOrigin;
-    this.#getCookieHeader = options.getCookieHeader;
     this.#allowedOrigin = options.allowedOrigin;
     this.#host = options.host ?? NATIVE_WEBSOCKET_PROXY_HOST;
     this.#port = options.port ?? NATIVE_WEBSOCKET_PROXY_PORT;
     this.#webSocketOrigin = options.webSocketOrigin ?? resolveNativeWebSocketOrigin(options.apiOrigin);
     this.#server = new WebSocketServer({
       host: this.#host,
-      path: NATIVE_WEBSOCKET_PROXY_PATH,
       port: this.#port,
       verifyClient: ({ origin }: { origin: string }) => origin === this.#allowedOrigin,
+      handleProtocols: (protocols) => (protocols.has(CHANNEL_PROTOCOL) ? CHANNEL_PROTOCOL : false),
     });
     this.#server.on("connection", (client, request) => {
-      void this.#proxyConnection(client, request.url ?? NATIVE_WEBSOCKET_PROXY_PATH);
+      this.#proxyConnection(client, request);
     });
   }
 
@@ -98,38 +86,14 @@ export class NativeWebSocketProxy {
     this.#isStarted = false;
   }
 
-  #remoteUrl(requestUrl: string): string {
-    const query = new URL(requestUrl, "ws://127.0.0.1").searchParams;
-    const upstream = new URL(`${this.#webSocketOrigin}${NATIVE_WEBSOCKET_PROXY_PATH}`);
-    const safeQuery = new URLSearchParams();
-    for (const key of ["thread", "workspace", "draft"]) {
-      const value = query.get(key);
-      if (value && NATIVE_QUERY_VALUE.test(value)) {
-        safeQuery.set(key, value);
-      }
-    }
-    if (query.get("mode") === "live") {
-      safeQuery.set("mode", "live");
-    }
-    upstream.search = safeQuery.toString();
-    return upstream.toString();
-  }
-
-  async #proxyConnection(client: WebSocket, requestUrl: string): Promise<void> {
-    let cookieHeader: string;
-    try {
-      cookieHeader = await this.#getCookieHeader();
-    } catch (error) {
-      client.close(1011, "Could not read the desktop session");
-      console.error("Native WebSocket proxy could not read session cookies", error);
+  #proxyConnection(client: WebSocket, request: IncomingMessage): void {
+    const { pathname } = new URL(request.url ?? "/", "ws://127.0.0.1");
+    if (!CHANNEL_PATH.test(pathname) || client.protocol !== CHANNEL_PROTOCOL) {
+      client.close(1008, "Unsupported native socket path");
       return;
     }
-
-    const remote = new WebSocket(this.#remoteUrl(requestUrl), {
-      headers: {
-        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-        Origin: this.#apiOrigin,
-      },
+    const remote = new WebSocket(`${this.#webSocketOrigin}${pathname}`, offeredProtocols(request), {
+      headers: { Origin: this.#apiOrigin },
     });
     const pendingMessages: Array<{ data: RawData; isBinary: boolean }> = [];
 
@@ -178,6 +142,13 @@ export class NativeWebSocketProxy {
       response.destroy();
     });
   }
+}
+
+function offeredProtocols(request: IncomingMessage): string[] {
+  return (request.headers["sec-websocket-protocol"] ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
 }
 
 function forwardClose(socket: WebSocket, code: number, reason: Buffer): void {
