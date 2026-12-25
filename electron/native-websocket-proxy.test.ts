@@ -146,7 +146,7 @@ describe("NativeWebSocketProxy", () => {
     await proxy.start();
 
     const client = new WebSocket(
-      `ws://127.0.0.1:${proxy.port}/cerebrum-native/app-server/thread-1/live?workspace=ignored`,
+      `ws://127.0.0.1:${proxy.port}/cerebrum-native/app-server/thread-1?workspace=ignored`,
       ["ardor-realtime.v1", "ardor-ticket.test-ticket"],
       { headers: { Origin: "ardor://app" } },
     );
@@ -165,7 +165,7 @@ describe("NativeWebSocketProxy", () => {
     expect(observed).toEqual({
       origin: `http://127.0.0.1:${upstreamAddress.port}`,
       cookie: undefined,
-      url: "/cerebrum-native/app-server/thread-1/live",
+      url: "/cerebrum-native/app-server/thread-1",
       protocols: "ardor-realtime.v1,ardor-ticket.test-ticket",
     });
 

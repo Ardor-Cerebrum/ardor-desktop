@@ -11,7 +11,7 @@ const STAGE_WEBSOCKET_ORIGIN = "wss://azure-stage.dev.ardor.cloud";
 const PRODUCTION_WEBSOCKET_ORIGIN = "wss://console.ardor.cloud";
 const FEATURE_STAGE_API_ORIGIN = /^https:\/\/ard-[1-9]\d*\.azure-stage\.dev\.ardor\.cloud$/;
 const NATIVE_QUERY_VALUE = /^[A-Za-z0-9_-]{1,256}$/;
-const CHANNEL_PATH = /^\/cerebrum-native\/app-server\/[A-Za-z0-9_-]{1,128}\/(live|saved|tile-apps)$/;
+const CHANNEL_PATH = /^\/cerebrum-native\/app-server\/[A-Za-z0-9_-]{1,128}(\/tile-apps)?$/;
 const CHANNEL_PROTOCOL = "ardor-realtime.v1";
 
 export interface NativeWebSocketProxyOptions {
