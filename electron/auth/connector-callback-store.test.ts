@@ -4,15 +4,31 @@ import { DESKTOP_CONNECTOR_CALLBACK_URL, DesktopConnectorCallbackStore, isConnec
 
 const STATE = "d3skt0p-St4te_0123456789abcdef";
 const callback = (query: string) => `${DESKTOP_CONNECTOR_CALLBACK_URL}?${query}`;
-const good = `connector=gitlab&status=connected&state=${STATE}`;
+// NOTE: A signed JWT compact form and a provider code with the URL-safe punctuation providers use.
+const OAUTH_STATE = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJlX3ZhbHVl-_";
+const CODE = "4/0AeaYSHB-x_y.z~1";
+const good = `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${OAUTH_STATE}&code=${encodeURIComponent(CODE)}`;
+const confirmed = { provider: "gitlab", status: "confirm", oauthState: OAUTH_STATE, code: CODE };
 
 describe("DesktopConnectorCallbackStore", () => {
   test("accepts the browser return that carries the registered state, once", () => {
     const store = new DesktopConnectorCallbackStore();
     store.begin(STATE);
 
-    expect(store.accept(callback(good))).toEqual({ provider: "gitlab", status: "connected" });
+    expect(store.accept(callback(good))).toEqual(confirmed);
     expect(() => store.accept(callback(good))).toThrow("state mismatch");
+  });
+
+  test("accepts the same state again once the app registers it again (GitHub app installation)", () => {
+    const store = new DesktopConnectorCallbackStore();
+    store.begin(STATE);
+    store.accept(callback(good));
+
+    store.begin(STATE);
+    expect(store.accept(callback(`connector=github&status=error&state=${STATE}`))).toEqual({
+      provider: "github",
+      status: "error",
+    });
   });
 
   test("reports a failed sign-in with the same state check", () => {
@@ -25,6 +41,56 @@ describe("DesktopConnectorCallbackStore", () => {
     });
   });
 
+  test("drops an oauth_state or code that comes with an error", () => {
+    const store = new DesktopConnectorCallbackStore();
+    store.begin(STATE);
+
+    expect(
+      store.accept(callback(`connector=slack&status=error&state=${STATE}&oauth_state=${OAUTH_STATE}&code=x`)),
+    ).toEqual({ provider: "slack", status: "error" });
+  });
+
+  test("still accepts connected from a backend that predates confirm, dropping anything else", () => {
+    const store = new DesktopConnectorCallbackStore();
+    store.begin(STATE);
+
+    expect(store.accept(callback(`connector=gitlab&status=connected&state=${STATE}&code=abc`))).toEqual({
+      provider: "gitlab",
+      status: "connected",
+    });
+  });
+
+  test.each([
+    ["no oauth_state", `connector=gitlab&status=confirm&state=${STATE}&code=abc`],
+    ["no code", `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${OAUTH_STATE}`],
+    ["two oauth_state", `${good}&oauth_state=${OAUTH_STATE}`],
+    ["two codes", `${good}&code=abc`],
+    ["empty code", `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${OAUTH_STATE}&code=`],
+    ["oauth_state too long", `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${"a".repeat(4097)}&code=abc`],
+    ["oauth_state too short", `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${"a".repeat(31)}&code=abc`],
+    ["oauth_state outside the JWT alphabet", `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${"a".repeat(40)}%2B&code=abc`],
+    ["code too long", `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${OAUTH_STATE}&code=${"c".repeat(2049)}`],
+    ["code with a space", `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${OAUTH_STATE}&code=a%20b`],
+    ["code with a control character", `connector=gitlab&status=confirm&state=${STATE}&oauth_state=${OAUTH_STATE}&code=a%0Ab`],
+  ])("refuses a confirm with %s", (_case, query) => {
+    const store = new DesktopConnectorCallbackStore();
+    store.begin(STATE);
+
+    expect(() => store.accept(callback(query))).toThrow("result is invalid");
+  });
+
+  test.each([
+    ["longest", "a".repeat(4096), "c".repeat(2048)],
+    ["shortest", "a".repeat(32), "c"],
+  ])("accepts oauth_state and code at their %s", (_case, oauthState, code) => {
+    const store = new DesktopConnectorCallbackStore();
+    store.begin(STATE);
+
+    expect(
+      store.accept(callback(`connector=gitlab&status=confirm&state=${STATE}&oauth_state=${oauthState}&code=${code}`)),
+    ).toEqual({ provider: "gitlab", status: "confirm", oauthState, code });
+  });
+
   test("refuses a return when nothing was registered, or with another state", () => {
     const store = new DesktopConnectorCallbackStore();
     expect(() => store.accept(callback(good))).toThrow("state mismatch");
@@ -32,7 +98,7 @@ describe("DesktopConnectorCallbackStore", () => {
     store.begin(STATE);
     expect(() => store.accept(callback(good.replace(STATE, `${STATE.slice(0, -1)}X`)))).toThrow("state mismatch");
     // A wrong guess does not consume the real sign-in.
-    expect(store.accept(callback(good))).toEqual({ provider: "gitlab", status: "connected" });
+    expect(store.accept(callback(good))).toEqual(confirmed);
   });
 
   test("refuses repeated or missing parameters", () => {
@@ -57,7 +123,7 @@ describe("DesktopConnectorCallbackStore", () => {
     },
   );
 
-  test.each(["", "ok", "CONNECTED", "connected ", "success"])("refuses a status that is not connected or error (%p)", (status) => {
+  test.each(["", "ok", "CONFIRM", "confirm ", "Connected", "success"])("refuses a status that is not confirm, error or connected (%p)", (status) => {
     const store = new DesktopConnectorCallbackStore();
     store.begin(STATE);
 
@@ -86,7 +152,7 @@ describe("DesktopConnectorCallbackStore", () => {
 
     store.begin(STATE);
     now = 1_099;
-    expect(store.accept(callback(good))).toEqual({ provider: "gitlab", status: "connected" });
+    expect(store.accept(callback(good))).toEqual(confirmed);
 
     store.begin(STATE);
     now = 1_199 + 1;
@@ -98,7 +164,7 @@ describe("DesktopConnectorCallbackStore", () => {
     store.begin(STATE);
 
     store.cancel("another-state-0123456789abc");
-    expect(store.accept(callback(good)).status).toBe("connected");
+    expect(store.accept(callback(good)).status).toBe("confirm");
 
     store.begin(STATE);
     store.cancel(STATE);
@@ -112,7 +178,7 @@ describe("DesktopConnectorCallbackStore", () => {
     store.begin(newer);
 
     expect(() => store.accept(callback(good))).toThrow("state mismatch");
-    expect(store.accept(callback(good.replace(STATE, newer))).status).toBe("connected");
+    expect(store.accept(callback(good.replace(STATE, newer))).status).toBe("confirm");
   });
 
   test("rejects a state that is not an opaque token", () => {
