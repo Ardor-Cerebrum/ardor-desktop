@@ -85,14 +85,22 @@ export const DESKTOP_BRIDGE_CHANNELS = [
 export type DesktopBridgeChannel = (typeof DESKTOP_BRIDGE_CHANNELS)[number];
 export type DesktopUnlisten = () => void;
 
-export const DESKTOP_CONNECTOR_STATUSES = ["connected", "error"] as const;
+// TODO(ARD-4267): Drop "connected" once the backend that hands back `confirm` is live; older backends still send it.
+export const DESKTOP_CONNECTOR_STATUSES = ["confirm", "error", "connected"] as const;
 export type DesktopConnectorStatus = (typeof DESKTOP_CONNECTOR_STATUSES)[number];
 
-/** How a connector sign-in that was opened in the system browser ended, as the browser reported it. */
-export interface DesktopConnectorResult {
-  readonly provider: string;
-  readonly status: DesktopConnectorStatus;
-}
+/**
+ * NOTE: How a connector sign-in that was opened in the system browser ended, as the browser reported it. `confirm` carries
+ * the provider's answer, which the signed-in app sends to the finish endpoint; nothing is saved until it does.
+ */
+export type DesktopConnectorResult =
+  | {
+      readonly provider: string;
+      readonly status: "confirm";
+      readonly oauthState: string;
+      readonly code: string;
+    }
+  | { readonly provider: string; readonly status: "error" | "connected" };
 
 export const BROWSER_PANE_OPEN_LINK_MODES = ["reload-existing", "focus-existing"] as const;
 export type BrowserPaneOpenLinkMode = (typeof BROWSER_PANE_OPEN_LINK_MODES)[number];

@@ -9,6 +9,9 @@ const DEFAULT_TTL_MS = 600_000;
 // NOTE: Must match what the backend accepts for `desktop_state`; it is the only value that comes back from the browser.
 const STATE_PATTERN = /^[A-Za-z0-9_-]{22,64}$/;
 const PROVIDER_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
+// NOTE(ARD-4267): Bounds match the backend callback (signed JWT `state` up to 4096, provider `code` up to 2048).
+const OAUTH_STATE_PATTERN = /^[A-Za-z0-9_.-]{32,4096}$/;
+const CODE_PATTERN = /^[\x21-\x7E]{1,2048}$/;
 
 export interface DesktopConnectorCallbackStoreOptions {
   now?: () => number;
@@ -61,16 +64,40 @@ export class DesktopConnectorCallbackStore {
     if (!(pending && state && statesMatch(state, pending.state))) {
       throw new Error("connector callback state mismatch");
     }
-    if (!(provider && PROVIDER_PATTERN.test(provider) && (status === "connected" || status === "error"))) {
+    const result = parseResult(url, provider, status);
+    if (!result) {
       throw new Error("connector callback result is invalid");
     }
     this.pending = undefined;
-    return { provider, status };
+    return result;
   }
 }
 
 export function isConnectorState(value: unknown): value is string {
   return typeof value === "string" && STATE_PATTERN.test(value);
+}
+
+/**
+ * SECURITY(ARD-4267): `confirm` carries the provider's answer for the signed-in app to finish; it goes only to the
+ * renderer over IPC and is never logged, shown or stored here. `error` results drop anything else in the query.
+ */
+function parseResult(url: URL, provider: string | undefined, status: string | undefined): DesktopConnectorResult | undefined {
+  if (!(provider && PROVIDER_PATTERN.test(provider))) {
+    return undefined;
+  }
+  // TODO(ARD-4267): Drop "connected" once the backend that hands back `confirm` is live; older backends still send it.
+  if (status === "error" || status === "connected") {
+    return { provider, status };
+  }
+  if (status !== "confirm") {
+    return undefined;
+  }
+  const oauthState = singleParameter(url, "oauth_state");
+  const code = singleParameter(url, "code");
+  if (!(oauthState && OAUTH_STATE_PATTERN.test(oauthState) && code && CODE_PATTERN.test(code))) {
+    return undefined;
+  }
+  return { provider, status, oauthState, code };
 }
 
 function singleParameter(url: URL, name: string): string | undefined {
